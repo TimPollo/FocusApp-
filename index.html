@@ -27,28 +27,37 @@
 
         <div class="studio-card">
           <div class="studio-top"><div><span class="tiny-label">DEIN STUDIO</span><h2>Focus Camera</h2></div><span class="state-pill" id="recordState"><span class="state-dot"></span> Bereit</span></div>
+          <div class="studio-mode"><div class="mode-switch" aria-label="Aufnahmemodus">
+              <button class="mode-btn active" data-mode="video" type="button">◉ Gym-Video</button>
+              <button class="mode-btn" data-mode="timelapse" type="button">◴ Zeitraffer</button>
+              <button class="mode-btn" data-mode="timer" type="button">◷ Nur Timer</button>
+            </div></div>
           <div class="camera-stage" id="cameraStage">
             <div class="camera-idle" id="cameraIdle"><div class="viewfinder-icon"><span>◎</span></div><h3>Dein Moment zählt.</h3><p>Kamera startet erst nach deiner Freigabe.</p></div>
             <video id="livePreview" class="live-preview" autoplay muted playsinline webkit-playsinline></video>
             <div class="stage-vignette"></div>
             <span class="preview-badge" id="previewBadge" hidden><i></i> REC</span>
             <button type="button" class="camera-flip" id="flipCamera" aria-label="Kamera wechseln" title="Kamera wechseln">↻ <span>Kamera</span></button>
-            <div class="stage-footer"><div><span class="tiny-label" id="stageTitle">BEREIT ZUM START</span><div id="timerDisplay" class="timer-display">00:00:00</div></div><div class="stage-mode" id="stageMode">ZEITRAFFER</div></div>
+            <div class="stage-footer"><div><span class="tiny-label" id="stageTitle">BEREIT ZUM START</span><div id="timerDisplay" class="timer-display">00:00:00</div></div><div class="stage-mode" id="stageMode">ECHTZEIT</div></div>
           </div>
           <div class="studio-body">
-            <div class="mode-switch" aria-label="Aufnahmemodus">
-              <button class="mode-btn active" data-mode="timelapse" type="button">◴ Zeitraffer</button>
-              <button class="mode-btn" data-mode="video" type="button">◉ Gym-Video</button>
-              <button class="mode-btn" data-mode="timer" type="button">◷ Nur Timer</button>
+            <div class="gym-panel" id="gymTargetPanel">
+              <h3>Gym · Satz zuordnen</h3>
+              <details class="gym-day-setup"><summary id="gymDaySummary">Trainingstag wählen</summary><div class="field-grid"><label class="field"><span>TRAININGSDATUM</span><input id="gymDate" type="date"></label><label class="field"><span>TRAININGSTAG</span><select id="gymDay"></select></label></div></details>
+              <label class="field"><span>ÜBUNG / SATZ</span><select id="gymSlot"></select></label>
+              <label class="field" id="gymSideWrap" hidden><span>SEITE</span><select id="gymSide"><option value="both">Beide Seiten nacheinander in diesem Video</option><option value="L">Nur links</option><option value="R">Nur rechts</option><option value="single">Ein Satz / beidbeinig</option></select></label>
+              <p class="helper gym-setup-hint">Nächster Satz wird automatisch vorausgewählt. Überspringen durch andere Auswahl.</p>
             </div>
-            <div class="field-grid">
-              <label class="field"><span>WAS MACHST DU?</span><input id="sessionTitle" type="text" maxlength="60" placeholder="z. B. Push Day / Mathe lernen" value="Fokus-Session" autocomplete="off"></label>
-              <label class="field"><span>KATEGORIE</span><select id="sessionCategory"><option value="Lernen">📚 Lernen</option><option value="Arbeiten">💻 Arbeiten</option><option value="Training">🏋️ Training</option><option value="Projekte">✍️ Projekte</option><option value="Sonstiges">✨ Sonstiges</option></select></label>
-            </div>
-            <div class="field-grid secondary-fields"><label class="field"><span>ZEITZIEL (MINUTEN)</span><input id="goalMinutes" type="number" min="0" max="480" step="5" value="0" inputmode="numeric" aria-describedby="goalHelp"></label><div class="field field-toggle"><span>POMODORO 25/5</span><label class="switch"><input id="pomodoroEnabled" type="checkbox"><span class="switch-track"></span></label></div></div>
-            <p class="helper" id="goalHelp">0 = ohne Zeitlimit. Pomodoro erinnert dich alle 25 Minuten an eine Pause.</p>
             <button id="startStop" class="primary-button" type="button"><span id="startIcon" class="start-icon">●</span> <span id="startLabel">Fokus starten</span><span class="button-arrow">↗</span></button>
             <div class="quick-actions"><button type="button" id="dimButton" class="quiet-button" disabled>☾ Display abdunkeln</button><button type="button" id="keepAwakeButton" class="quiet-button" disabled>☀ Wachhalten: an</button></div>
+            <button id="gymOpenReview" type="button" class="quiet-button gym-link">Gym-Videos analysieren &amp; übertragen ›</button>
+            <details class="gym-panel camera-settings"><summary>Kamera / Weitwinkel</summary><div class="field-grid"><label class="field"><span>KAMERA / OBJEKTIV</span><select id="cameraLens"><option value="rear">Rückkamera</option><option value="wide">Weitwinkel / 0,5× wenn verfügbar</option><option value="front">Frontkamera</option></select></label><div class="field"><span>OBJEKTIVE ERKENNEN</span><button type="button" id="detectLenses" class="quiet-button">Kameras laden</button></div></div><p id="cameraLensStatus" class="helper">Weitwinkel hängt von iPhone, Browser und freigegebenen Kameras ab. Falls nicht verfügbar, mit der iPhone-Kamera auf 0,5× aufnehmen und danach importieren.</p></details>
+            <div class="field-grid work-fields">
+              <label class="field"><span>WAS MACHST DU?</span><input id="sessionTitle" type="text" maxlength="60" placeholder="z. B. Push Day / Mathe lernen" value="Gym-Video" autocomplete="off"></label>
+              <label class="field"><span>KATEGORIE</span><select id="sessionCategory"><option value="Lernen">📚 Lernen</option><option value="Arbeiten">💻 Arbeiten</option><option value="Training" selected>🏋️ Training</option><option value="Projekte">✍️ Projekte</option><option value="Sonstiges">✨ Sonstiges</option></select></label>
+            </div>
+            <div class="field-grid secondary-fields work-fields"><label class="field"><span>ZEITZIEL (MINUTEN)</span><input id="goalMinutes" type="number" min="0" max="480" step="5" value="0" inputmode="numeric" aria-describedby="goalHelp"></label><div class="field field-toggle"><span>POMODORO 25/5</span><label class="switch"><input id="pomodoroEnabled" type="checkbox"><span class="switch-track"></span></label></div></div>
+            <p class="helper work-fields" id="goalHelp">0 = ohne Zeitlimit. Pomodoro erinnert dich alle 25 Minuten an eine Pause.</p>
             <p id="modeExplanation" class="small-note">Zeitraffer: einzelne komprimierte Bilder statt einer stundenlangen Rohvideo-Datei. Am Ende entsteht ein Clip von ungefähr 30 Sekunden mit eingeblendetem Timer.</p>
           </div>
         </div>
@@ -57,6 +66,18 @@
 
       <section class="view" id="view-library" aria-label="Aufnahmen">
         <div class="section-heading"><p class="eyebrow">YOUR WORK, YOUR PROOF</p><h1>Deine <em>Sessions.</em></h1><p>Alles bleibt lokal. Du kannst Clips ansehen, exportieren oder vollständig löschen.</p></div>
+        <button id="gymLibraryReview" type="button" class="primary-button">Gym-Training analysieren &amp; in FitPlan übernehmen ›</button>
+        <div class="gym-panel" id="gymReviewPanel" hidden>
+          <div class="section-heading"><h2>Training abschließen</h2><p>Videos werden auf deinem Gerät untersucht. Bewegungszählungen und Technikhinweise sind Schätzungen; unklare Reps bitte korrigieren.</p></div>
+          <div class="field-grid"><label class="field"><span>SESSION-DATUM</span><input id="gymReviewDate" type="date"></label><label class="field"><span>TRAININGSPLAN</span><select id="gymReviewDay"></select></label></div>
+          <div class="row gym-review-tools"><button id="gymReviewAssign" class="quiet-button" type="button">Nach Reihenfolge zuordnen</button><label class="file-button">Videos aus Dateien hinzufügen<input id="gymFiles" type="file" accept="video/*,.mp4,.mov,.webm" multiple></label></div>
+          <p class="helper">Für freie Übungsauswahl bzw. übersprungene Sätze die Zuordnung prüfen. Ein schräger oder seitlicher Ganzkörperblick hilft beim Zählen.</p>
+          <div class="row"><strong id="gymReviewCount">0 Videos</strong></div><div id="gymReviewList"></div>
+          <button type="button" id="gymAnalyzeAll" class="primary-button">Alle ausgewählten Videos analysieren</button>
+          <div id="gymReviewStatus" role="status" class="helper"></div>
+          <button type="button" id="gymTransfer" class="primary-button secondary-button">Ergebnisse für FitPlan vorbereiten</button>
+          <div id="gymTransferStatus" aria-live="polite"></div>
+        </div>
         <div id="libraryList" class="library-list"><div class="empty-state">Noch keine Sessions gespeichert.</div></div>
       </section>
 
@@ -81,6 +102,9 @@
   <div id="dimScreen" class="dim-screen" aria-hidden="true"><div class="dim-central"><span class="dim-red">● LIVE</span><div id="dimTime" class="dim-timer">00:00:00</div><div id="dimFocus" class="dim-caption">FOKUS LÄUFT</div><p>Bildschirm dunkel · Kamera läuft</p></div><div class="dim-bottom"><button type="button" id="dimRestore">☀ Aufhellen</button><button type="button" id="dimStop">■ Beenden</button></div></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <dialog id="videoDialog" class="video-dialog"><div class="dialog-top"><strong id="dialogTitle">Deine Session</strong><button id="closeDialog" aria-label="Schließen" type="button">✕</button></div><video id="savedVideo" playsinline controls></video><img id="savedImage" alt="Gespeicherte Bildübersicht" hidden><p id="dialogInfo"></p><button class="primary-button" id="shareVideo" type="button">↓ Teilen / Speichern</button></dialog>
+  <script src="gym-plan.js" defer></script>
+  <script src="gym-analysis.js" defer></script>
+  <script src="gym-integration.js" defer></script>
   <script src="app.js" defer></script>
 </body>
 </html>

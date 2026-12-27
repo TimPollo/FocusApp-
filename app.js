@@ -7,7 +7,7 @@ const DB_NAME = 'focusframe-local-v1';
 const MAX_FRAMES = 150;
 const MAX_GYM_MS = 10 * 60 * 1000; // Long videos are intentionally capped to protect phone storage.
 const CLIP_SECONDS = 30;
-const settingsDefaults = { mic: false, keepAwake: true, autoDim: true, autoDelete: 0 };
+const settingsDefaults = { mic: false, keepAwake: true, autoDim: true, autoDelete: 0, cameraLens: 'rear' };
 let settings;
 try { settings = {...settingsDefaults, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')}; }
 catch { settings = {...settingsDefaults}; }
@@ -20,8 +20,8 @@ let captureTicker = null;
 let autoDimTimer = null;
 let wakeLock = null;
 let dimmed = false;
-let cameraFacing = 'user';
-let selectedMode = 'timelapse';
+let cameraFacing = settings.cameraLens==='front'?'user':'environment';
+let selectedMode = 'video';
 let toastTimeout;
 let dialogUrl = null;
 let dialogSession = null;
@@ -120,6 +120,7 @@ async function fullyDeleteSession(id) {
 function setMode(mode) {
   if (active || busy) return;
   selectedMode = mode;
+  window.FocusGym?.updateGymMode(mode);
   document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
   $('stageMode').textContent = {timelapse:'ZEITRAFFER',video:'ECHTZEIT',timer:'NUR TIMER'}[mode];
   $('modeExplanation').textContent = {
@@ -128,7 +129,7 @@ function setMode(mode) {
     timer:'Nur Timer: komplett ohne Kamera, ohne Video und mit besonders geringem Akkuverbrauch.'
   }[mode];
   $('cameraIdle').querySelector('h3').textContent = mode === 'timer' ? 'Deine Zeit zählt.' : 'Dein Moment zählt.';
-  $('startLabel').textContent = mode === 'timer' ? 'Fokus-Timer starten' : 'Fokus starten';
+  $('startLabel').textContent = mode === 'timer' ? 'Fokus-Timer starten' : mode==='video'?'Gym-Video aufnehmen':'Fokus starten';
 }
 function updateUI() {
   const recording = !!active;
@@ -137,7 +138,7 @@ function updateUI() {
   $('previewBadge').hidden = !recording || active.mode === 'timer';
   $('startStop').classList.toggle('is-stop',recording);
   $('startIcon').textContent = recording ? '■' : '●';
-  $('startLabel').textContent = recording ? 'Beenden & speichern' : selectedMode === 'timer' ? 'Fokus-Timer starten' : 'Fokus starten';
+  $('startLabel').textContent = recording ? 'Beenden & speichern' : selectedMode === 'timer' ? 'Fokus-Timer starten' : selectedMode==='video'?'Gym-Video aufnehmen':'Fokus starten';
   $('startStop').disabled = busy;
   $('dimButton').disabled = !recording;
   $('keepAwakeButton').disabled = !recording;
@@ -146,7 +147,7 @@ function updateUI() {
   $('cameraStage').classList.toggle('has-video',recording && active.mode !== 'timer');
   preview.classList.toggle('front',cameraFacing === 'user');
   $('flipCamera').disabled = recording;
-  for (const id of ['sessionTitle','sessionCategory','goalMinutes','pomodoroEnabled']) $(id).disabled = recording;
+  for (const id of ['sessionTitle','sessionCategory','goalMinutes','pomodoroEnabled','cameraLens','detectLenses','gymDate','gymDay','gymSlot','gymSide','gymOpenReview']) $(id).disabled = recording;
   document.querySelectorAll('.mode-btn').forEach(b=>b.disabled=recording);
 }
 function currentDuration(a=active) {
@@ -166,21 +167,61 @@ function chooseMime() {
   const formats=['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp8','video/webm;codecs=vp9','video/webm'];
   return formats.find(type=>MediaRecorder.isTypeSupported(type)) || '';
 }
+const isWideLabel=label=>/ultra.?wide|ultra.?weit|0[.,]5|weitwinkel.*ultra/i.test(label||'');
+async function listCameras(){
+ const devices=await navigator.mediaDevices.enumerateDevices();
+ const sel=$('cameraLens'),current=sel.value||settings.cameraLens;
+ sel.querySelectorAll('option[data-device]').forEach(x=>x.remove());
+ for(const dev of devices.filter(x=>x.kind==='videoinput'&&x.deviceId&&x.label)){
+  const opt=document.createElement('option');opt.value='device:'+dev.deviceId;opt.textContent=dev.label;opt.dataset.device='1';sel.append(opt);
+ }
+ if([...sel.options].some(o=>o.value===current))sel.value=current;
+ return devices;
+}
+async function requestStream(constraints,useMic){
+ try{return await navigator.mediaDevices.getUserMedia(constraints)}
+ catch(error){
+  if(useMic&&(error.name==='NotFoundError'||error.name==='OverconstrainedError'))return navigator.mediaDevices.getUserMedia({...constraints,audio:false});
+  throw error;
+ }
+}
 async function createCameraStream(useMic=false) {
-  if (!navigator.mediaDevices?.getUserMedia) throw new Error('Kamera nicht verfügbar. Öffne die Seite über HTTPS in Safari.');
-  const constraints={
-    audio:useMic ? {echoCancellation:true,noiseSuppression:true} : false,
-    video:{facingMode:{ideal:cameraFacing},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24,max:30}}
-  };
-  try { return await navigator.mediaDevices.getUserMedia(constraints); }
-  catch(error) {
-    if (useMic && (error.name==='NotFoundError'||error.name==='OverconstrainedError')) {
-      return navigator.mediaDevices.getUserMedia({...constraints,audio:false});
-    }
-    if (error.name==='NotAllowedError') throw new Error('Bitte Kamera-Zugriff in Safari erlauben.');
-    if (error.name==='NotFoundError') throw new Error('Keine Kamera gefunden.');
-    throw error;
-  }
+ if(!navigator.mediaDevices?.getUserMedia)throw new Error('Kamera nicht verfügbar. Öffne die Seite über HTTPS in Safari.');
+ const choice=$('cameraLens').value||settings.cameraLens||'rear';
+ cameraFacing=choice==='front'?'user':'environment';
+ const base={width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24,max:30}};
+ const audio=useMic?{echoCancellation:true,noiseSuppression:true}:false;
+ let stream=null;
+ try{
+  let devices=[];
+  try{devices=await listCameras()}catch{}
+  const requested=choice.startsWith('device:')?choice.slice(7):choice==='wide'?devices.find(d=>d.kind==='videoinput'&&isWideLabel(d.label))?.deviceId:null;
+  stream=await requestStream({audio,video:{...base,...(requested?{deviceId:{exact:requested}}:{facingMode:{ideal:cameraFacing}})}},useMic);
+  devices=await listCameras().catch(()=>devices);
+  let track=stream.getVideoTracks()[0];
+  if(choice==='wide'){
+   const wide=devices.find(d=>d.kind==='videoinput'&&isWideLabel(d.label));
+   if(wide&&track.getSettings?.().deviceId!==wide.deviceId){
+    stream.getTracks().forEach(t=>t.stop());
+    stream=await requestStream({audio,video:{...base,deviceId:{exact:wide.deviceId}}},useMic);
+    track=stream.getVideoTracks()[0];
+   }
+   const capabilities=track.getCapabilities?.()||{};
+   if(!isWideLabel(track.label)&&Number(capabilities.zoom?.min)<1){
+    try{await track.applyConstraints({advanced:[{zoom:Math.max(capabilities.zoom.min,.5)}]})}catch{}
+   }
+   const actual=track.getSettings?.()||{};
+   const verified=isWideLabel(track.label)||(typeof actual.zoom==='number'&&actual.zoom<1);
+   $('cameraLensStatus').textContent=verified?'Weitwinkel aktiv: '+(track.label||actual.zoom+'×'):'Der Browser stellt kein überprüfbares 0,5×-Objektiv bereit. Standard-Rückkamera aktiv. Alternativ native 0,5×-Aufnahme importieren.';
+  }else $('cameraLensStatus').textContent='Aktive Kamera: '+(track.label||choice);
+  cameraFacing=track.getSettings?.().facingMode||cameraFacing;
+  return stream;
+ }catch(error){
+  stream?.getTracks().forEach(t=>t.stop());
+  if(error.name==='NotAllowedError')throw new Error('Bitte Kamera-Zugriff in Safari erlauben.');
+  if(error.name==='NotFoundError'||error.name==='OverconstrainedError')throw new Error('Ausgewählte Kamera nicht verfügbar. Bitte Standard-Rückkamera wählen.');
+  throw error;
+ }
 }
 function stopCamera(stream) {
   if (stream) stream.getTracks().forEach(track=>track.stop());
@@ -207,8 +248,9 @@ async function startSession() {
       await preview.play();
       if (!preview.videoWidth) await new Promise(resolve => {preview.addEventListener('loadedmetadata',resolve,{once:true});setTimeout(resolve,1200);});
     }
+    const gymTarget=mode==='video'?window.FocusGym?.target():null;
     const newSession = {
-      id:makeId(),mode,title:$('sessionTitle').value.trim() || 'Fokus-Session',category:$('sessionCategory').value,
+      id:makeId(),mode,gymTarget,title:gymTarget?gymTarget.name+' · Satz '+gymTarget.set:$('sessionTitle').value.trim() || 'Fokus-Session',category:$('sessionCategory').value,
       startedAt:Date.now(),pausedMs:0,pausedAt:null,keepAwake:!!settings.keepAwake,
       durationMs:0,goalMs:Math.max(0,Math.min(480,Number($('goalMinutes').value)||0))*60000,
       pomodoro:$('pomodoroEnabled').checked,prevPhase:'focus',goalNotified:false,stream,
@@ -217,7 +259,7 @@ async function startSession() {
     };
     await dbPut('sessions',{
       id:newSession.id,title:newSession.title,category:newSession.category,mode:newSession.mode,
-      startedAt:newSession.startedAt,durationMs:0,status:'draft'
+      startedAt:newSession.startedAt,durationMs:0,status:'draft',gymTarget:newSession.gymTarget||null
     });
     if (mode==='video') {
       const mime=chooseMime(); newSession.mime=mime;
@@ -240,7 +282,7 @@ async function startSession() {
     updateUI();
     ticker=setInterval(tick,1000);
     if (mode==='timelapse') { captureTicker=setInterval(maybeCapture,850); maybeCapture(); }
-    if (settings.autoDim) autoDimTimer=setTimeout(() => { if (active===newSession && !busy) setDim(true); },15000);
+    if (settings.autoDim && mode!=='video') autoDimTimer=setTimeout(() => { if (active===newSession && !busy) setDim(true); },15000);
     tick();
     showToast(mode==='timer' ? 'Timer gestartet.' : 'Aufnahme läuft. Lass die App geöffnet.');
   } catch(error) {
@@ -341,6 +383,7 @@ async function stopSession() {
     await Promise.all(a.writes);
     if (a.writeError) throw a.writeError;
     await completeDraft(a.id,a);
+    window.FocusGym?.onSaved(a.gymTarget);
     showToast('Session gespeichert – du findest sie unter Sessions.',5100);
   } catch(error) {
     // Deliberately retain IndexedDB draft, raw video chunks and sampled frames.
@@ -514,6 +557,7 @@ function setDim(value) {
 async function switchCamera() {
   if(active || busy) return;
   cameraFacing=cameraFacing==='user'?'environment':'user';
+  $('cameraLens').value=cameraFacing==='user'?'front':'rear';settings.cameraLens=$('cameraLens').value;saveSettings();
   preview.classList.toggle('front',cameraFacing==='user');
   showToast(cameraFacing==='user'?'Frontkamera beim nächsten Start.':'Rückkamera beim nächsten Start.');
 }
@@ -547,14 +591,16 @@ async function renderLibrary() {
     const thumb=session.thumbnail?URL.createObjectURL(session.thumbnail):'icon-192.png';
     if(session.thumbnail) thumbnailUrls.push(thumb);
     const duration=formatTime(session.durationMs || 0);
-    const type=session.status==='draft'?'UNTERBROCHEN':({video:'VIDEO',image:'BILDÜBERSICHT',timer:'TIMER'}[session.mediaType]||'SESSION');
+    const type=session.status==='draft'?'UNTERBROCHEN':({video:'VIDEO',image:'BILDÜBERSICHT',timer:'TIMER',analysed:'IN FITPLAN'}[session.mediaType]||'SESSION');
     card.innerHTML=`<div class="session-body"><img class="session-thumb" alt="Vorschaubild" src="${thumb}"><div class="session-meta"><span class="session-type">${type}</span><h3>${escapeHTML(session.title)}</h3><p>${escapeHTML(session.category)} · ${dateLabel(session.startedAt)}</p><p>◷ ${duration} · ${session.mode==='timelapse'?'Zeitraffer':session.mode==='video'?'Gym-Video':'Fokuszeit'}</p></div></div><div class="session-actions"></div>`;
     const actions=card.querySelector('.session-actions');
     const addButton=(text,handler,cls='')=>{const b=document.createElement('button');b.textContent=text;b.type='button';if(cls)b.className=cls;b.addEventListener('click',handler);actions.append(b);};
     if(session.status==='draft') addButton('↻ Aufnahme retten',()=>recoverSession(session.id));
     else if(session.mediaType==='timer') addButton('✓ Erfasst',()=>showToast('Diese Session enthält nur die Zeit, kein Video.'));
-    else addButton('▶ Ansehen',()=>openMedia(session));
+    else if(session.mediaType==='analysed') addButton('✓ In FitPlan gespeichert',()=>showToast('Video freigegeben, nachdem FitPlan das Speichern bestätigt hat.'));
+    else if(session.blob) addButton('▶ Ansehen',()=>openMedia(session));
     if(session.status==='complete' && session.blob) addButton('↓ Export',()=>shareSession(session));
+    if(session.mode==='video' && session.blob && session.status==='complete')addButton('FitPlan ›',()=>window.FocusGym?.openReview());
     addButton('✕ Löschen',()=>removeSession(session.id),'delete-btn');
     container.append(card);
   }
@@ -652,7 +698,7 @@ async function autoClean(){
   if(!settings.autoDelete)return;
   const expiry=Date.now()-Number(settings.autoDelete)*86400000;
   const sessions=await dbAll('sessions');
-  for(const session of sessions) if(session.status==='complete' && (session.completedAt||session.startedAt)<expiry) await fullyDeleteSession(session.id);
+  for(const session of sessions) if(session.status==='complete' && (session.mode!=='video'||session.gymExportedAt) && (session.completedAt||session.startedAt)<expiry) await fullyDeleteSession(session.id);
 }
 function onVisibilityChange(){
   const a=active;if(!a)return;
@@ -690,7 +736,12 @@ function connectUI(){
   $('autoDelete').addEventListener('change',async e=>{settings.autoDelete=Number(e.target.value);saveSettings();await autoClean();await renderLibrary();await renderStats();await updateStorage();});
   document.addEventListener('visibilitychange',onVisibilityChange);
   window.addEventListener('pagehide',()=>{if(active){releaseWakeLock();}});
-  setMode('timelapse');updateUI();
+  const lens=$('cameraLens');
+  if(['rear','wide','front'].includes(settings.cameraLens))lens.value=settings.cameraLens;
+  lens.addEventListener('change',()=>{settings.cameraLens=lens.value;cameraFacing=lens.value==='front'?'user':'environment';preview.classList.toggle('front',cameraFacing==='user');saveSettings()});
+  $('detectLenses').addEventListener('click',async()=>{if(active||busy)return;let stream;try{stream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});await listCameras();$('cameraLensStatus').textContent='Kameraliste aktualisiert. Wähle das gewünschte Objektiv.'}catch(e){showToast(e.message||'Keine Kamera verfügbar.')}finally{stream?.getTracks().forEach(t=>t.stop())}});
+  listCameras().catch(()=>{});
+  window.FocusGym?.initialize();setMode('video');updateUI();
 }
 async function initialize() {
   connectUI();

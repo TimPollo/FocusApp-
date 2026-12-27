@@ -1,0 +1,300 @@
+/* Capture labels, local batch analysis and import receipts for FitPlan. */
+(function(global){
+'use strict';
+const PLAN=global.GYM_PLAN;
+const FIT_URL='https://timpollo.github.io/Fitness001/';
+const PENDING_PREFIX='focus-gym-pending:';
+const RECEIPT_PREFIX='fitplan-gym-receipt:';
+const SELECT_KEY='focus-gym-selection-v2';
+const $=id=>document.getElementById(id);
+let running=false,reviewSessions=[],analysisById=new Map(),assignments=new Map(),processed=new Set();
+let selectedDate='',selectedCode='',selectedSlot='';
+const enc=data=>{const a=new TextEncoder().encode(JSON.stringify(data));let str='';for(const byte of a)str+=String.fromCharCode(byte);return btoa(str).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const dec=value=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(value.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
+const localGet=(k,fallback=null)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??fallback}catch{return fallback}};
+const localSet=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+const dateNow=()=>dateKey(new Date());
+const validDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(value);
+const weekday=date=>new Date(date+'T12:00:00').getDay()||7;
+const defaultDay=date=>PLAN.days.find(d=>d.weekday===weekday(date))?.code||'T1';
+const exForId=id=>Object.values(PLAN.exercises).find(e=>e.dbIndex===Number(id));
+function slots(code){
+ const d=PLAN.days.find(x=>x.code===code);
+ return (d?.workout||[]).flatMap(item=>{
+  const ex=PLAN.exercises[item.exercise];
+  return Array.from({length:item.sets},(_,i)=>({key:ex.dbIndex+':'+(i+1),exerciseId:item.exercise,idx:ex.dbIndex,set:i+1,name:ex.label,unilateral:!!ex.unilateral,optional:!!item.optional}));
+ });
+}
+function slotLabel(s){return s.name+' · Satz '+s.set+(s.optional?' (optional)':'')}
+const options=(code,empty=false)=>(empty?'<option value="">Übung und Satz wählen</option>':'')+slots(code).map(s=>'<option value="'+s.key+'">'+escapeHTML(slotLabel(s))+'</option>').join('');
+const dayOptions=()=>PLAN.days.map(d=>'<option value="'+d.code+'">'+escapeHTML(d.name+' · '+d.title)+'</option>').join('');
+function saveSelection(){if(!selectedDate||!selectedCode)return;localSet(SELECT_KEY,{date:selectedDate,code:selectedCode,slot:selectedSlot,side:$('gymSide')?.value||'both'})}
+function updateSide(){
+ const sel=slots(selectedCode).find(s=>s.key===selectedSlot),wrap=$('gymSideWrap');
+ wrap.hidden=!sel?.unilateral;
+ if(!sel?.unilateral)$('gymSide').value='single';
+ else if($('gymSide').value==='single')$('gymSide').value='both';
+}
+function renderRecordingPicker(){
+ $('gymDate').value=selectedDate;$('gymDay').innerHTML=dayOptions();$('gymDay').value=selectedCode;
+ const day=PLAN.days.find(d=>d.code===selectedCode);$('gymDaySummary').textContent=(day?.name||'Trainingstag')+' · '+selectedDate.slice(8)+'.'+selectedDate.slice(5,7)+'. · ändern';
+ $('gymSlot').innerHTML=options(selectedCode);
+ if(!slots(selectedCode).some(x=>x.key===selectedSlot))selectedSlot=slots(selectedCode)[0]?.key||'';
+ $('gymSlot').value=selectedSlot;updateSide();saveSelection();
+}
+function updateGymMode(mode){
+ $('gymTargetPanel').hidden=mode!=='video';$('gymOpenReview').hidden=mode!=='video';document.body.classList.toggle('gym-mode',mode==='video');
+ if(mode==='video'){
+  $('sessionCategory').value='Training';
+  $('pomodoroEnabled').checked=false;
+  if($('sessionTitle').value==='Fokus-Session')$('sessionTitle').value='Gym-Video';
+ }
+}
+function target(){
+ if(selectedMode!=='video')return null;
+ const s=slots(selectedCode).find(x=>x.key===selectedSlot);
+ if(!s)return null;
+ return {date:selectedDate,code:selectedCode,exerciseId:s.exerciseId,idx:s.idx,set:s.set,side:s.unilateral?$('gymSide').value:'single',name:s.name};
+}
+function onSaved(savedTarget){
+ if(!savedTarget)return;
+ const list=slots(savedTarget.code),pos=list.findIndex(s=>s.key===savedTarget.idx+':'+savedTarget.set);
+ if(pos<0)return;
+ // If the user films L and R separately, keep the same set for the other side.
+ if(savedTarget.side==='L'){ $('gymSide').value='R';saveSelection();return; }
+ if(savedTarget.side==='R')$('gymSide').value='L';
+ if(pos<list.length-1)selectedSlot=list[pos+1].key;
+ renderRecordingPicker();
+}
+function inferSlot(title,code){
+ const norm=String(title||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ const set=Number(norm.match(/(?:satz\s*|[_ -]?0)([12])\b/)?.[1]||norm.match(/([12])(?:\.mp4|\.mov|\.webm)?$/)?.[1]||0);
+ const rules=[
+  [/waden|calf/,'calf-raise-block'],[/rumani|\brdl|kreuzheben/,'barbell-rdl'],[/leg.?curl|beinbeuger/,'unilateral-prone-leg-curl'],
+  [/gewichtsgurt|belt.?squat|pendulum/,'belt-squat'],[/beinstrecker|leg.?extension/,'unilateral-leg-extension'],
+  [/spider/,'cable-spider-curl'],[/hammer/,'cable-rope-hammer-curl'],[/stretch.?curl|bayesian/,'seated-bayesian-curl'],
+  [/crunch/,'kneeling-cable-crunch'],[/reverse.?fly/,'db-reverse-fly']
+ ];
+ const eid=rules.find(([re])=>re.test(norm))?.[1];
+ return eid&&slots(code).find(s=>s.exerciseId===eid&&s.set===(set||1))?.key||'';
+}
+function formatReps(result){return result?.counts?.length?result.counts.join(' / '):''}
+function parseReps(value,side,unilateral){
+ const clean=String(value||'').trim();
+ if(!/^\d{1,2}(?:\s*[/|,]\s*\d{1,2})?$/.test(clean))return null;
+ const nums=clean.split(/[/|,]/).map(Number);
+ if(nums.some(n=>n<1||n>50))return null;
+ if(unilateral&&side==='both'&&nums.length!==2)return null;
+ if((!unilateral||side!=='both')&&nums.length!==1)return null;
+ return nums;
+}
+async function loadReview({preferLatest=false}={}){
+ const all=(await dbAll('sessions')).filter(s=>s.mode==='video'&&s.status==='complete'&&s.blob&&!s.gymExportedAt);
+ if(preferLatest&&!all.some(s=>(s.gymTarget?.date||dateKey(new Date(s.startedAt)))===$('gymReviewDate').value)&&all.length){
+  $('gymReviewDate').value=all.map(s=>s.gymTarget?.date||dateKey(new Date(s.startedAt))).sort().at(-1);
+  $('gymReviewDay').value=defaultDay($('gymReviewDate').value);
+ }
+ const date=$('gymReviewDate').value,code=$('gymReviewDay').value;
+ reviewSessions=all.filter(s=>(s.gymTarget?.date||dateKey(new Date(s.startedAt)))===date).sort((a,b)=>a.startedAt-b.startedAt);
+ const list=$('gymReviewList');list.replaceChildren();
+ for(const session of reviewSessions){
+  const card=document.createElement('div');card.className='gym-review-row';
+  const stored=session.gymTarget?.code===code?session.gymTarget:null;
+  const previousAssignment=assignments.get(session.id);
+  const old=previousAssignment?.code===code?previousAssignment:null;
+  const selected=old?.slot|| (stored?stored.idx+':'+stored.set:inferSlot(session.title,code));
+  const result=analysisById.get(session.id)||session.gymAnalysis||null;
+  card.dataset.id=session.id;
+  card.innerHTML=`<label class="gym-review-check"><input type="checkbox" class="gym-include" checked> ${escapeHTML(session.title)} · ${formatTime(session.durationMs||0)}</label>
+  <div class="field"><label>Übung / Satz</label><select class="gym-assign" aria-label="Übung für ${escapeHTML(session.title)}">${options(code,true)}</select></div>
+  <div class="field-grid"><label class="field gym-side-field"><span>SEITE</span><select class="gym-side"><option value="both">Beide nacheinander</option><option value="L">Links</option><option value="R">Rechts</option><option value="single">Ein Satz / beidbeinig</option></select></label><label class="field"><span>WIEDERHOLUNGEN</span><input class="gym-reps" type="text" inputmode="decimal" placeholder="z. B. 10 oder 10 / 9"></label></div>
+  <details class="gym-trim"><summary>Analysezeitraum (optional)</summary><div class="field-grid"><label class="field"><span>START (SEK.)</span><input class="gym-start" type="number" min="0" step=".1" value="0"></label><label class="field"><span>ENDE (SEK.)</span><input class="gym-end" type="number" min="0" step=".1" placeholder="automatisch"></label></div></details>
+  <div class="gym-assess" role="status"></div><label class="gym-review-check gym-confirm" hidden><input type="checkbox" class="gym-approved"> Schätzung / Ausführung geprüft</label>
+  <button type="button" class="quiet-button gym-analyze-one">Dieses Video analysieren</button>`;
+  card.querySelector('.gym-assign').value=selected||'';
+  const found=slots(code).find(s=>s.key===selected);
+  card.querySelector('.gym-side').value=old?.side||stored?.side||(found?.unilateral?'both':'single');
+  card.querySelector('.gym-side-field').hidden=!found?.unilateral;
+  card.querySelector('.gym-reps').value=old?.reps||formatReps(result);
+  // A result is valid only for its originally assigned exercise and selected side.
+  if(result&&result.code===code&&result.slot===selected&&result.side===card.querySelector('.gym-side').value)showResult(card,result);
+  const change=()=>{
+   const value=card.querySelector('.gym-assign').value;
+   const slot=slots(code).find(s=>s.key===value);
+   card.querySelector('.gym-side-field').hidden=!slot?.unilateral;
+   if(!slot?.unilateral)card.querySelector('.gym-side').value='single';
+   else if(card.querySelector('.gym-side').value==='single')card.querySelector('.gym-side').value='both';
+   analysisById.delete(session.id);card.querySelector('.gym-assess').textContent='Noch nicht für diese Zuordnung analysiert.';card.querySelector('.gym-reps').value='';
+   card.querySelector('.gym-confirm').hidden=false;card.querySelector('.gym-approved').checked=false;
+   saveAssignment(card,code);
+  };
+  card.querySelector('.gym-assign').addEventListener('change',change);
+  card.querySelector('.gym-side').addEventListener('change',change);
+  card.querySelector('.gym-reps').addEventListener('input',()=>{
+   card.querySelector('.gym-confirm').hidden=false;
+   card.querySelector('.gym-approved').checked=false;saveAssignment(card,code);
+  });
+  card.querySelector('.gym-analyze-one').onclick=()=>runAnalysis([card]);
+  list.append(card);
+ }
+ if(!reviewSessions.length)list.innerHTML='<p class="helper">An diesem Aufnahmedatum gibt es keine Gym-Clips. Du kannst Videos über die Dateiauswahl hinzufügen.</p>';
+ $('gymReviewCount').textContent=reviewSessions.length+' Videos';
+}
+function saveAssignment(card,code){
+ assignments.set(card.dataset.id,{code,slot:card.querySelector('.gym-assign').value,side:card.querySelector('.gym-side').value,reps:card.querySelector('.gym-reps').value});
+}
+function showResult(card,result){
+ const assess=card.querySelector('.gym-assess');
+ assess.replaceChildren();
+ const head=document.createElement('b');
+ head.textContent=result.confidence==='hoch'?'Schätzung · gute Erkennung':result.confidence==='prüfen'?'Schätzung · prüfen':'Nicht eindeutig erkannt';
+ assess.append(head);
+ if(result.ranges?.length){const span=document.createElement('p');span.textContent='Erkannte Bewegungsphasen: '+result.ranges.map(r=>r[0]+'–'+r[1]+' s').join(' / ');assess.append(span)}
+ for(const note of result.notes||[]){const node=document.createElement('p');node.textContent=note;assess.append(node)}
+ const confirm=card.querySelector('.gym-confirm');
+ confirm.hidden=false;card.querySelector('.gym-approved').checked=result.confidence==='hoch'&&result.source==='pose'&&result.counts.length>0;
+}
+async function runAnalysis(cards){
+ if(running)return;
+ running=true;
+ $('gymAnalyzeAll').disabled=true;$('gymTransfer').disabled=true;
+ let wake=null;try{wake=await navigator.wakeLock?.request('screen')}catch{}
+ try{
+  for(const [index,card] of cards.entries()){
+   const session=reviewSessions.find(s=>s.id===card.dataset.id),key=card.querySelector('.gym-assign').value,code=$('gymReviewDay').value,slot=slots(code).find(s=>s.key===key);
+   if(!session||!slot){card.querySelector('.gym-assess').textContent='Bitte zuerst Übung/Satz zuordnen.';continue}
+   const side=slot.unilateral?card.querySelector('.gym-side').value:'single';
+   const output=card.querySelector('.gym-assess');
+   card.querySelector('.gym-analyze-one').disabled=true;
+   try{
+    $('gymReviewStatus').textContent=`Video ${index+1} von ${cards.length} · Modell / Analyse läuft lokal …`;
+    const from=Number(card.querySelector('.gym-start').value)||0,end=Number(card.querySelector('.gym-end').value)||undefined;
+    const analysis=await GymAnalysis.analyze(session.blob,slot.exerciseId,{side,start:from,end,onProgress:p=>{output.textContent='Analysiere lokal · '+Math.round(p*100)+' %';}});
+    const result={...analysis,slot:key,code,side};
+    analysisById.set(session.id,result);
+    card.querySelector('.gym-reps').value=formatReps(result);
+    showResult(card,result);saveAssignment(card,code);
+    const saved=await dbGet('sessions',session.id);
+    if(saved?.blob){saved.gymAnalysis=result;await dbPut('sessions',saved)}
+   }catch(error){output.textContent='Analyse nicht möglich: '+(error.message||error)+'. Video bleibt erhalten; Wiederholungen kannst du ergänzen.';card.querySelector('.gym-confirm').hidden=false;card.querySelector('.gym-approved').checked=false}
+   finally{card.querySelector('.gym-analyze-one').disabled=false}
+  }
+  $('gymReviewStatus').textContent='Analyse beendet. Prüfe unsichere Ergebnisse, dann übertragen.';
+ }finally{if(wake)try{await wake.release()}catch{}running=false;$('gymAnalyzeAll').disabled=false;$('gymTransfer').disabled=false}
+}
+function autoAssign(){
+ const code=$('gymReviewDay').value,list=slots(code).filter(s=>!s.optional),cards=[...$('gymReviewList').querySelectorAll('.gym-review-row')],used=new Set();
+ for(const card of cards){const v=card.querySelector('.gym-assign').value;if(v)used.add(v)}
+ for(const card of cards){
+  const select=card.querySelector('.gym-assign');
+  if(select.value)continue;
+  const next=list.find(slot=>!used.has(slot.key));
+  if(!next)break;
+  select.value=next.key;used.add(next.key);select.dispatchEvent(new Event('change'));
+ }
+}
+async function importFiles(files){
+ if(!files?.length)return;
+ const date=$('gymReviewDate').value,code=$('gymReviewDay').value;
+ let count=0;
+ for(const f of files){
+  if(!f.type.startsWith('video/')&&!/\.(mp4|mov|webm|m4v)$/i.test(f.name))continue;
+  const key=inferSlot(f.name,code),slot=slots(code).find(s=>s.key===key);
+  const session={id:makeId(),title:f.name.replace(/\.[^.]+$/,''),category:'Training',mode:'video',startedAt:new Date(date+'T12:00:00').getTime()+count,durationMs:0,status:'complete',mediaType:'video',mime:f.type||'video/mp4',blob:f,thumbnail:null,completedAt:Date.now(),gymTarget:slot?{date,code,exerciseId:slot.exerciseId,idx:slot.idx,set:slot.set,side:slot.unilateral?'both':'single',name:slot.name}:{date,code}};
+  await dbPut('sessions',session);count++;
+ }
+ $('gymReviewStatus').textContent=count+' Videos lokal hinzugefügt.';
+ await renderLibrary();await loadReview();
+}
+async function makeBatch(){
+ if(running)return;
+ const code=$('gymReviewDay').value,date=$('gymReviewDate').value;
+ if(!validDate(date))throw new Error('Datum fehlt.');
+ const cards=[...$('gymReviewList').querySelectorAll('.gym-review-row')].filter(c=>c.querySelector('.gym-include').checked);
+ if(!cards.length)throw new Error('Keine Videos ausgewählt.');
+ const entries=[],seen=new Set();
+ for(const card of cards){
+  const slot=slots(code).find(s=>s.key===card.querySelector('.gym-assign').value);
+  if(!slot)throw new Error('Bitte alle ausgewählten Clips einer Übung und einem Satz zuordnen.');
+  const side=slot.unilateral?card.querySelector('.gym-side').value:'single',counts=parseReps(card.querySelector('.gym-reps').value,side,slot.unilateral);
+  if(!counts)throw new Error(slotLabel(slot)+': bitte Wiederholungen eingeben (für beide Seiten z. B. 10 / 9).');
+  if(!card.querySelector('.gym-approved').checked)throw new Error(slotLabel(slot)+': bitte die Schätzung prüfen und bestätigen.');
+  const sideKeys=side==='both'?['L','R']:[side];
+  for(const k of sideKeys){const key=slot.key+':'+k;if(seen.has(key))throw new Error(slotLabel(slot)+': dieselbe Seite wurde mehrfach zugeordnet.');seen.add(key)}
+  const result=analysisById.get(card.dataset.id)||reviewSessions.find(s=>s.id===card.dataset.id)?.gymAnalysis;
+  const analysis=result?.slot===slot.key&&result.side===side?result:null;
+  entries.push({i:card.dataset.id,e:slot.idx,s:slot.set,side,r:counts,q:analysis?.confidence||'manuell',src:analysis?.source||'manual',n:analysis?.notes||['Wiederholungen manuell bestätigt; keine automatische Technikbewertung.'],t:analysis?.cadence??null,rom:!!analysis?.shorter,m:analysis?.movement??null,corrected:!!analysis&&formatReps(analysis)!==counts.join(' / ')});
+ }
+ const id=makeId(),batch={v:1,id,date,code,entries};
+ localSet(PENDING_PREFIX+id,{ids:entries.map(x=>x.i),createdAt:Date.now()});
+ await Promise.all(entries.map(async e=>{const s=await dbGet('sessions',e.i);if(s?.blob){s.gymPending=id;await dbPut('sessions',s)}}));
+ // A fragment travels between standalone app containers without uploading videos.
+ // Keep a downloadable JSON if the browser blocks navigation or storage is isolated.
+ const data=enc(batch);
+ $('gymTransferStatus').innerHTML='';
+ const next=document.createElement('a');next.className='primary-button gym-link';next.href=FIT_URL+'#gym-import='+data;next.textContent='In FitPlan übernehmen ›';
+ $('gymTransferStatus').append(next);
+ const jsonLink=document.createElement('a');jsonLink.className='quiet-button gym-link';jsonLink.textContent='Ergebnisdatei als Alternative speichern';jsonLink.href=URL.createObjectURL(new Blob([JSON.stringify(batch)],{type:'application/json'}));jsonLink.download='FitPlan-Gym-'+date+'.json';$('gymTransferStatus').append(jsonLink);
+ $('gymTransferStatus').append(document.createTextNode(' Die Originalvideos bleiben lokal, bis FitPlan das Speichern bestätigt.'));
+}
+async function consumeReceipt(receipt){
+ if(!receipt||typeof receipt.id!=='string'||!Array.isArray(receipt.ids) )return;
+ const pending=localGet(PENDING_PREFIX+receipt.id);
+ if(!pending)return;
+ const acknowledged=new Set(receipt.ids.filter(id=>pending.ids.includes(id)));
+ if(!acknowledged.size)return;
+ const receiptKey=receipt.id+':'+[...acknowledged].sort().join(',');if(processed.has(receiptKey))return;processed.add(receiptKey);
+ let count=0;
+ try{
+  for(const id of acknowledged){
+   const session=await dbGet('sessions',id);
+   if(!session||session.gymPending!==receipt.id)continue;
+   session.blob=null;session.thumbnail=null;session.mediaType='analysed';session.gymExportedAt=Date.now();session.gymPending=null;
+   await dbPut('sessions',session);count++;
+  }
+  const remaining=pending.ids.filter(id=>!acknowledged.has(id));
+  if(remaining.length)localSet(PENDING_PREFIX+receipt.id,{...pending,ids:remaining});else localStorage.removeItem(PENDING_PREFIX+receipt.id);
+  localStorage.removeItem(RECEIPT_PREFIX+receipt.id);
+  if(count){showToast(count+' Videos nach bestätigter FitPlan-Speicherung freigegeben.');await renderLibrary();await renderStats();await updateStorage();if(!$('gymReviewPanel').hidden)await loadReview()}
+ }catch(e){processed.delete(receiptKey);showToast('Videos konnten nicht freigegeben werden: '+e.message)}
+}
+async function checkReceipts(){
+ if(location.hash.startsWith('#gym-ack=')){
+  try{const receipt=dec(location.hash.slice(9));await consumeReceipt(receipt);history.replaceState(null,'',location.pathname+location.search)}catch{}
+ }
+ for(let i=localStorage.length-1;i>=0;i--){
+  const k=localStorage.key(i);if(k?.startsWith(RECEIPT_PREFIX))await consumeReceipt(localGet(k));
+ }
+}
+async function openReview(){
+ await switchTab('library');
+ $('gymReviewPanel').hidden=false;
+ $('gymReviewDate').value=selectedDate;
+ $('gymReviewDay').innerHTML=dayOptions();$('gymReviewDay').value=selectedCode;
+ await loadReview({preferLatest:true});$('gymReviewPanel').scrollIntoView({block:'start',behavior:'smooth'});
+}
+function initialize(){
+ const saved=localGet(SELECT_KEY,{});selectedDate=saved.date===dateNow()?saved.date:dateNow();
+ selectedCode=saved.date===selectedDate&&PLAN.days.some(d=>d.code===saved.code)?saved.code:defaultDay(selectedDate);
+ selectedSlot=saved.date===selectedDate?saved.slot:'';
+ $('gymSide').value=saved.side||'both';
+ renderRecordingPicker();
+ $('gymDate').addEventListener('change',e=>{selectedDate=e.target.value||dateNow();selectedCode=defaultDay(selectedDate);selectedSlot='';renderRecordingPicker()});
+ $('gymDay').addEventListener('change',e=>{selectedCode=e.target.value;selectedSlot='';renderRecordingPicker()});
+ $('gymSlot').addEventListener('change',e=>{selectedSlot=e.target.value;updateSide();saveSelection()});
+ $('gymSide').addEventListener('change',saveSelection);
+ $('gymOpenReview').addEventListener('click',()=>openReview().catch(e=>showToast(e.message)));
+ $('gymLibraryReview').addEventListener('click',()=>openReview().catch(e=>showToast(e.message)));
+ $('gymReviewDate').addEventListener('change',()=>{$('gymReviewDay').value=defaultDay($('gymReviewDate').value);loadReview().catch(e=>showToast(e.message))});
+ $('gymReviewDay').addEventListener('change',()=>loadReview().catch(e=>showToast(e.message)));
+ $('gymReviewAssign').onclick=autoAssign;
+ $('gymFiles').addEventListener('change',e=>importFiles([...e.target.files]).catch(err=>showToast(err.message)).finally(()=>e.target.value=''));
+ $('gymAnalyzeAll').onclick=()=>runAnalysis([...$('gymReviewList').querySelectorAll('.gym-review-row')].filter(c=>c.querySelector('.gym-include').checked));
+ $('gymTransfer').onclick=()=>makeBatch().catch(e=>showToast(e.message,6500));
+ window.addEventListener('storage',e=>{if(e.key?.startsWith(RECEIPT_PREFIX))checkReceipts()});
+ window.addEventListener('hashchange',checkReceipts);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkReceipts()});
+ checkReceipts().catch(()=>{});
+}
+global.FocusGym={initialize,updateGymMode,target,onSaved,openReview,checkReceipts};
+})(window);
