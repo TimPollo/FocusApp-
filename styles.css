@@ -10,3 +10,56 @@ h1{font-size:clamp(34px,9vw,54px);line-height:1;letter-spacing:-.05em;margin:8px
 @media(max-width:360px){.field-grid{grid-template-columns:1fr}.mode-btn{font-size:11px}.privacy{font-size:8px}}
 
 .studio-mode{padding:0 15px}.studio-mode .mode-switch{margin-bottom:10px}.gym-day-setup{font-size:12px;color:var(--muted);margin:2px 0 6px}.gym-day-setup summary,.camera-settings summary{font-weight:850;font-size:13px;cursor:pointer;color:var(--accent)}.camera-settings[open] summary{margin-bottom:8px}.gym-mode .intro,.gym-mode .work-fields{display:none}.gym-mode .camera-stage{min-height:180px;aspect-ratio:16/10}.gym-mode .studio-top{padding:10px 15px}.gym-mode .studio-body{padding-top:10px}.gym-mode .gym-panel#gymTargetPanel{margin:0 0 6px}.gym-mode #gymTargetPanel h3{margin:0 0 6px}.gym-mode .gym-setup-hint{margin:2px 0 4px;font-size:10px}.gym-mode .topbar{margin-bottom:12px}.gym-mode .camera-settings{margin:8px 0}.gym-mode .quick-actions{margin-top:5px}.gym-mode #modeExplanation{margin-top:8px}.gym-mode #gymOpenReview{margin-top:2px}.gym-mode .gym-day-setup[open]{margin-bottom:8px}
+
+/* Compact touch layout for iPhone-sized displays. */
+@media (max-width: 480px) {
+  html { -webkit-text-size-adjust: 100%; }
+  body { padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
+  #app { padding: 10px max(12px, env(safe-area-inset-right)) 16px max(12px, env(safe-area-inset-left)); }
+  .topbar { gap: 8px; margin: 0 0 10px; }
+  .brand-symbol { width: 36px; height: 36px; }
+  .studio-card, .panel, .session-card { border-radius: 18px; }
+  .studio-top, .studio-body { padding: 12px; }
+  .gym-mode .studio-top { padding: 8px 12px; }
+  .studio-mode { padding: 0 12px; }
+  .mode-btn { min-height: 46px; font-size: 13px; }
+  .gym-mode .camera-stage { min-height: 152px; height: clamp(152px, 21svh, 205px); aspect-ratio: auto; }
+  .gym-mode .camera-stage.has-video { height: clamp(180px, 28svh, 250px); }
+  .camera-flip { min-width: 44px; min-height: 44px; }
+  .gym-mode .studio-body { padding-top: 8px; }
+  .gym-panel { padding: 10px; border-radius: 16px; }
+  .gym-mode .gym-setup-hint { font-size: 12px; line-height: 1.35; }
+  .field > span { font-size: 12px; }
+  .field input, .field select, select, input[type=date] { min-height: 46px; font-size: 16px; }
+  .field input[type=date] { max-width: 100%; }
+  .gym-day-setup summary, .camera-settings summary { display: flex; align-items: center; min-height: 44px; }
+  .gym-day-setup summary::before, .camera-settings summary::before { content: '›'; margin-right: 8px; }
+  .gym-day-setup[open] summary::before, .camera-settings[open] summary::before { transform: rotate(90deg); }
+  #startStop { min-height: 56px; font-size: 17px; }
+  #startStop.is-stop { position: fixed; z-index: 25; left: 12px; right: 12px; bottom: calc(73px + env(safe-area-inset-bottom)); width: auto; box-shadow: 0 8px 24px #000b; }
+  .gym-mode .quick-actions { display: none; }
+  .gym-mode:has(#startStop.is-stop) .quick-actions { display: flex; }
+  #gymOpenReview, #gymLibraryReview { min-height: 50px; font-size: 15px; }
+  .camera-settings .field-grid, #gymReviewPanel > .field-grid { grid-template-columns: 1fr; gap: 0; }
+  .camera-settings .field { margin: 4px 0; }
+  .camera-settings #detectLenses { width: 100%; }
+  .camera-settings .file-button { display: flex; width: 100%; }
+  .gym-review-tools { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .gym-review-tools > * { width: 100%; margin: 0; min-height: 48px; }
+  #gymDeleteAll { color: var(--danger); }
+  .gym-review-row { padding: 10px; }
+  .gym-review-row .field-grid { grid-template-columns: minmax(0,1.05fr) minmax(0,1fr); }
+  .gym-review-row .gym-side, .gym-review-row .gym-reps { font-size: 16px; }
+  .gym-review-check { min-height: 44px; }
+  .gym-assess, .helper, .small-note, .section-heading p { font-size: 13px; line-height: 1.45; }
+  .gym-review-row .gym-analyze-one { width: 100%; }
+  .bottom-nav { bottom: calc(5px + env(safe-area-inset-bottom)); padding: 5px; }
+  .nav-btn { min-height: 51px; }
+  .nav-btn small { font-size: 12px; }
+  .session-actions button, .dialog-top button { min-height: 44px; }
+  .video-dialog { max-height: 90dvh; }
+  .dim-bottom { bottom: max(20px, env(safe-area-inset-bottom)); }
+}
+.camera-lens-quick{position:absolute;top:10px;left:10px;z-index:3;min-height:44px;min-width:52px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:#1f2021dd;color:var(--text);font-weight:850;font-size:15px}
+.camera-lens-quick[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.camera-stage.has-video .camera-lens-quick{display:none}

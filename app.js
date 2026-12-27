@@ -739,6 +739,11 @@ function connectUI(){
   window.addEventListener('pagehide',()=>{if(active){releaseWakeLock();}});
   const lens=$('cameraLens');
   if(['rear','wide','front'].includes(settings.cameraLens))lens.value=settings.cameraLens;
+  const lensQuick=$('lensQuick');
+  const updateLensQuick=()=>{lensQuick.textContent=lens.value==='wide'?'0,5×':lens.value==='rear'?'1×':lens.value==='front'?'Front':'Objektiv';lensQuick.setAttribute('aria-pressed',String(lens.value==='wide'))};
+  updateLensQuick();
+  lensQuick.addEventListener('click',()=>{if(active||busy)return;lens.value=lens.value==='wide'?'rear':'wide';lens.dispatchEvent(new Event('change'));updateLensQuick()});
+  lens.addEventListener('change',updateLensQuick);
   lens.addEventListener('change',()=>{settings.cameraLens=lens.value;cameraFacing=lens.value==='front'?'user':'environment';preview.classList.toggle('front',cameraFacing==='user');saveSettings()});
   $('detectLenses').addEventListener('click',async()=>{if(active||busy)return;let stream;try{stream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});await listCameras();$('cameraLensStatus').textContent='Kameraliste aktualisiert. Wähle das gewünschte Objektiv.'}catch(e){showToast(e.message||'Keine Kamera verfügbar.')}finally{stream?.getTracks().forEach(t=>t.stop())}});
   listCameras().catch(()=>{});

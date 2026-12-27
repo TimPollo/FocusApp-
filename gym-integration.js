@@ -25,7 +25,7 @@ function slots(code){
   return Array.from({length:item.sets},(_,i)=>({key:ex.dbIndex+':'+(i+1),exerciseId:item.exercise,idx:ex.dbIndex,set:i+1,name:ex.label,unilateral:!!ex.unilateral,optional:!!item.optional}));
  });
 }
-function slotLabel(s){return s.name+' · Satz '+s.set+(s.optional?' (optional)':'')}
+function slotLabel(s){return 'Satz '+s.set+' · '+s.name+(s.optional?' (optional)':'')}
 const options=(code,empty=false)=>(empty?'<option value="">Übung und Satz wählen</option>':'')+slots(code).map(s=>'<option value="'+s.key+'">'+escapeHTML(slotLabel(s))+'</option>').join('');
 const dayOptions=()=>PLAN.days.map(d=>'<option value="'+d.code+'">'+escapeHTML(d.name+' · '+d.title)+'</option>').join('');
 function saveSelection(){if(!selectedDate||!selectedCode)return;localSet(SELECT_KEY,{date:selectedDate,code:selectedCode,slot:selectedSlot,side:$('gymSide')?.value||'both'})}

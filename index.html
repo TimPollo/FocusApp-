@@ -11,14 +11,14 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="icon-192.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=4">
+  <link rel="stylesheet" href="styles.css?v=5">
   <title>FocusFrame – Make your time count.</title>
 </head>
 <body>
   <div id="app">
     <header class="topbar">
       <div class="brand"><span class="brand-symbol">F<span>·</span></span><span class="brand-name">FOCUSFRAME<small>Dein Fortschritt. Sichtbar.</small></span></div>
-      <span class="privacy"><span class="privacy-dot"></span> GYM · V4</span>
+      <span class="privacy"><span class="privacy-dot"></span> GYM · V5</span>
     </header>
 
     <main>
@@ -36,6 +36,7 @@
             <div class="camera-idle" id="cameraIdle"><div class="viewfinder-icon"><span>◎</span></div><h3>Dein Moment zählt.</h3><p>Kamera startet erst nach deiner Freigabe.</p></div>
             <video id="livePreview" class="live-preview" autoplay muted playsinline webkit-playsinline></video>
             <div class="stage-vignette"></div>
+            <button id="lensQuick" type="button" class="camera-lens-quick" aria-label="Zwischen Weitwinkel und Standardkamera wechseln">0,5×</button>
             <span class="preview-badge" id="previewBadge" hidden><i></i> REC</span>
             <button type="button" class="camera-flip" id="flipCamera" aria-label="Kamera wechseln" title="Kamera wechseln">↻ <span>Kamera</span></button>
             <div class="stage-footer"><div><span class="tiny-label" id="stageTitle">BEREIT ZUM START</span><div id="timerDisplay" class="timer-display">00:00:00</div></div><div class="stage-mode" id="stageMode">ECHTZEIT</div></div>
@@ -45,7 +46,7 @@
               <h3>Gym · Satz zuordnen</h3>
               <details class="gym-day-setup"><summary id="gymDaySummary">Trainingstag wählen</summary><div class="field-grid"><label class="field"><span>TRAININGSDATUM</span><input id="gymDate" type="date"></label><label class="field"><span>TRAININGSTAG</span><select id="gymDay"></select></label></div></details>
               <label class="field"><span>ÜBUNG / SATZ</span><select id="gymSlot"></select></label>
-              <label class="field" id="gymSideWrap" hidden><span>SEITE</span><select id="gymSide"><option value="both">Beide Seiten nacheinander in diesem Video</option><option value="L">Nur links</option><option value="R">Nur rechts</option><option value="single">Ein Satz / beidbeinig</option></select></label>
+              <label class="field" id="gymSideWrap" hidden><span>SEITE</span><select id="gymSide"><option value="both">Beide Seiten nacheinander</option><option value="L">Nur links</option><option value="R">Nur rechts</option><option value="single">Ein Satz / beidbeinig</option></select></label>
               <p class="helper gym-setup-hint">Nächster Satz wird automatisch vorausgewählt. Überspringen durch andere Auswahl.</p>
             </div>
             <button id="startStop" class="primary-button" type="button"><span id="startIcon" class="start-icon">●</span> <span id="startLabel">Fokus starten</span><span class="button-arrow">↗</span></button>
@@ -104,7 +105,7 @@
   <dialog id="videoDialog" class="video-dialog"><div class="dialog-top"><strong id="dialogTitle">Deine Session</strong><button id="closeDialog" aria-label="Schließen" type="button">✕</button></div><video id="savedVideo" playsinline controls></video><img id="savedImage" alt="Gespeicherte Bildübersicht" hidden><p id="dialogInfo"></p><button class="primary-button" id="shareVideo" type="button">↓ Teilen / Speichern</button></dialog>
   <script src="gym-plan.js?v=4" defer></script>
   <script src="gym-analysis.js?v=4" defer></script>
-  <script src="gym-integration.js?v=4" defer></script>
-  <script src="app.js?v=4" defer></script>
+  <script src="gym-integration.js?v=5" defer></script>
+  <script src="app.js?v=5" defer></script>
 </body>
 </html>
