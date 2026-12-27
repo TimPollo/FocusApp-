@@ -1,5 +1,5 @@
-const CACHE = 'focusframe-shell-v3';
-const SHELL = ['./', './index.html', './styles.css', './app.js', './gym-plan.js', './gym-analysis.js', './gym-integration.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const CACHE = 'focusframe-shell-v4';
+const SHELL = ['./', './index.html', './styles.css?v=4', './app.js?v=4', './gym-plan.js?v=4', './gym-analysis.js?v=4', './gym-integration.js?v=4', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
 });
@@ -9,7 +9,7 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const url=new URL(event.request.url),scope=new URL(self.registration.scope);
   if(event.request.method!=='GET'||url.origin!==scope.origin||!url.pathname.startsWith(scope.pathname))return;
-  event.respondWith(fetch(event.request).then(response => {
+  event.respondWith(fetch(event.request,{cache:'no-cache'}).then(response => {
     if(response.ok && (event.request.mode==='navigate'||url.pathname.match(/\.(?:html|css|js|webmanifest|png)$/))) {
       const cloned=response.clone();event.waitUntil(caches.open(CACHE).then(cache=>cache.put(event.request,cloned)));
     }

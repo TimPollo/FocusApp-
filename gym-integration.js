@@ -218,7 +218,7 @@ async function makeBatch(){
   if(!slot)throw new Error('Bitte alle ausgewählten Clips einer Übung und einem Satz zuordnen.');
   const side=slot.unilateral?card.querySelector('.gym-side').value:'single',counts=parseReps(card.querySelector('.gym-reps').value,side,slot.unilateral);
   if(!counts)throw new Error(slotLabel(slot)+': bitte Wiederholungen eingeben (für beide Seiten z. B. 10 / 9).');
-  if(!card.querySelector('.gym-approved').checked)throw new Error(slotLabel(slot)+': bitte die Schätzung prüfen und bestätigen.');
+  
   const sideKeys=side==='both'?['L','R']:[side];
   for(const k of sideKeys){const key=slot.key+':'+k;if(seen.has(key))throw new Error(slotLabel(slot)+': dieselbe Seite wurde mehrfach zugeordnet.');seen.add(key)}
   const result=analysisById.get(card.dataset.id)||reviewSessions.find(s=>s.id===card.dataset.id)?.gymAnalysis;
@@ -234,8 +234,39 @@ async function makeBatch(){
  $('gymTransferStatus').innerHTML='';
  const next=document.createElement('a');next.className='primary-button gym-link';next.href=FIT_URL+'#gym-import='+data;next.textContent='In FitPlan übernehmen ›';
  $('gymTransferStatus').append(next);
+ const copy=document.createElement('button');copy.className='quiet-button gym-link';copy.type='button';copy.textContent='Alle Ergebnisse kopieren';copy.onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(batch));showToast('Kopiert. Jetzt in ProteinMilch auf Einfügen tippen.')}catch{showToast('Kopieren nicht verfügbar – Ergebnisdatei verwenden.')}};
+ $('gymTransferStatus').append(copy);
  const jsonLink=document.createElement('a');jsonLink.className='quiet-button gym-link';jsonLink.textContent='Ergebnisdatei als Alternative speichern';jsonLink.href=URL.createObjectURL(new Blob([JSON.stringify(batch)],{type:'application/json'}));jsonLink.download='FitPlan-Gym-'+date+'.json';$('gymTransferStatus').append(jsonLink);
  $('gymTransferStatus').append(document.createTextNode(' Die Originalvideos bleiben lokal, bis FitPlan das Speichern bestätigt.'));
+}
+async function exportBundle(){
+ if(running)throw Error('Bitte warte bis die Analyse fertig ist.');
+ autoAssign();const code=$('gymReviewDay').value,date=$('gymReviewDate').value,id=makeId();
+ const cards=[...$('gymReviewList').querySelectorAll('.gym-review-row')].filter(c=>c.querySelector('.gym-include').checked);
+ if(!cards.length)throw Error('Keine Videos ausgewählt.');
+ const entries=[],blobs=[],seen=new Set();
+ for(const c of cards){
+  const slot=slots(code).find(s=>s.key===c.querySelector('.gym-assign').value),session=await dbGet('sessions',c.dataset.id);
+  if(!slot||!session?.blob)throw Error('Bitte alle Videos einem Satz zuordnen.');
+  const side=slot.unilateral?c.querySelector('.gym-side').value:'single';
+  for(const key of side==='both'?['L','R']:[side]){if(seen.has(slot.key+':'+key))throw Error('Doppelte Satzzuordnung.');seen.add(slot.key+':'+key)}
+  entries.push({i:session.id,e:slot.idx,s:slot.set,side,size:session.blob.size,mime:session.blob.type||session.mime||'video/mp4',start:Number(c.querySelector('.gym-start').value)||0,end:Number(c.querySelector('.gym-end').value)||null});blobs.push(session.blob);
+  session.gymPending=id;await dbPut('sessions',session);
+ }
+ const manifest=new TextEncoder().encode(JSON.stringify({v:1,id,date,code,entries}));
+ const header=new Uint8Array(12);header.set(new TextEncoder().encode('FOCUSGYM'));new DataView(header.buffer).setUint32(8,manifest.length,true);
+ const bundle=new Blob([header,manifest,...blobs],{type:'application/octet-stream'});
+ localSet(PENDING_PREFIX+id,{ids:entries.map(x=>x.i),createdAt:Date.now()});
+ const url=URL.createObjectURL(bundle),link=document.createElement('a');link.href=url;link.download='Training-'+date+'.focusgym';link.click();setTimeout(()=>URL.revokeObjectURL(url),120000);
+ showToast('Session-Datei bereit. In ProteinMilch öffnen und analysieren.',6000);
+}
+async function deleteSessionVideos(){
+ if(running)throw Error('Bitte warte bis die Analyse fertig ist.');
+ const sessions=reviewSessions.filter(s=>s.blob);
+ if(!sessions.length)return;
+ if(!confirm(sessions.length+' Videos dieses Datums endgültig aus Focus löschen? Stelle sicher, dass du die Session-Datei gespeichert oder die Ergebnisse importiert hast.'))return;
+ for(const s of sessions)await fullyDeleteSession(s.id);
+ await renderLibrary();await renderStats();await updateStorage();await loadReview();showToast(sessions.length+' Videos gelöscht.');
 }
 async function consumeReceipt(receipt){
  if(!receipt||typeof receipt.id!=='string'||!Array.isArray(receipt.ids) )return;
@@ -290,7 +321,10 @@ function initialize(){
  $('gymReviewAssign').onclick=autoAssign;
  $('gymFiles').addEventListener('change',e=>importFiles([...e.target.files]).catch(err=>showToast(err.message)).finally(()=>e.target.value=''));
  $('gymAnalyzeAll').onclick=()=>runAnalysis([...$('gymReviewList').querySelectorAll('.gym-review-row')].filter(c=>c.querySelector('.gym-include').checked));
- $('gymTransfer').onclick=()=>makeBatch().catch(e=>showToast(e.message,6500));
+ $('gymTransfer').onclick=async()=>{try{autoAssign();const cards=[...$('gymReviewList').querySelectorAll('.gym-review-row')].filter(c=>c.querySelector('.gym-include').checked&&!parseReps(c.querySelector('.gym-reps').value,c.querySelector('.gym-side').value,slots($('gymReviewDay').value).find(s=>s.key===c.querySelector('.gym-assign').value)?.unilateral));if(cards.length)await runAnalysis(cards);await makeBatch()}catch(e){showToast(e.message,6500)}};
+ $('gymBundle').onclick=()=>exportBundle().catch(e=>showToast(e.message,6500));
+ $('gymDeleteAll').onclick=()=>deleteSessionVideos().catch(e=>showToast(e.message));
+ $('gymNativeCapture').onchange=async e=>{try{await openReview();$('gymReviewDate').value=selectedDate;$('gymReviewDay').value=selectedCode;await importFiles([...e.target.files]);}catch(err){showToast(err.message)}finally{e.target.value=''}};
  window.addEventListener('storage',e=>{if(e.key?.startsWith(RECEIPT_PREFIX))checkReceipts()});
  window.addEventListener('hashchange',checkReceipts);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkReceipts()});

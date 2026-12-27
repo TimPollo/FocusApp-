@@ -7,10 +7,11 @@ const DB_NAME = 'focusframe-local-v1';
 const MAX_FRAMES = 150;
 const MAX_GYM_MS = 10 * 60 * 1000; // Long videos are intentionally capped to protect phone storage.
 const CLIP_SECONDS = 30;
-const settingsDefaults = { mic: false, keepAwake: true, autoDim: true, autoDelete: 0, cameraLens: 'rear' };
+const settingsDefaults = { mic: false, keepAwake: true, autoDim: true, autoDelete: 0, cameraLens: 'wide' };
 let settings;
 try { settings = {...settingsDefaults, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')}; }
 catch { settings = {...settingsDefaults}; }
+if (!settings.gymWideV4) { settings.cameraLens = 'wide'; settings.gymWideV4 = true; }
 
 let dbPromise;
 let active = null;
@@ -200,7 +201,7 @@ async function createCameraStream(useMic=false) {
   devices=await listCameras().catch(()=>devices);
   let track=stream.getVideoTracks()[0];
   if(choice==='wide'){
-   const wide=devices.find(d=>d.kind==='videoinput'&&isWideLabel(d.label));
+   const wide=devices.find(d=>d.kind==='videoinput'&&isWideLabel(d.label))||devices.find(d=>d.kind==='videoinput'&&/back.*(?:triple|dual)|rück.*(?:dreifach|dual)/i.test(d.label));
    if(wide&&track.getSettings?.().deviceId!==wide.deviceId){
     stream.getTracks().forEach(t=>t.stop());
     stream=await requestStream({audio,video:{...base,deviceId:{exact:wide.deviceId}}},useMic);
@@ -208,7 +209,7 @@ async function createCameraStream(useMic=false) {
    }
    const capabilities=track.getCapabilities?.()||{};
    if(!isWideLabel(track.label)&&Number(capabilities.zoom?.min)<1){
-    try{await track.applyConstraints({advanced:[{zoom:Math.max(capabilities.zoom.min,.5)}]})}catch{}
+    try{await track.applyConstraints({advanced:[{zoom:capabilities.zoom.min}]})}catch{}
    }
    const actual=track.getSettings?.()||{};
    const verified=isWideLabel(track.label)||(typeof actual.zoom==='number'&&actual.zoom<1);
@@ -748,7 +749,7 @@ async function initialize() {
   try {await openDB();await autoClean();await renderLibrary();await renderStats();await updateStorage();}
   catch(error){showToast('Lokaler Speicher nicht verfügbar: '+error.message,7000);}
   if('serviceWorker' in navigator && location.protocol==='https:'){
-    navigator.serviceWorker.register('./sw.js').catch(()=>{});
+    navigator.serviceWorker.register('./sw.js', {updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{});
   }
 }
 initialize();
