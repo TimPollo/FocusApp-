@@ -1,6 +1,6 @@
 {
-  "name": "FocusFrame",
-  "short_name": "Focus",
+  "name": "Focus Frame",
+  "short_name": "Focus Frame",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

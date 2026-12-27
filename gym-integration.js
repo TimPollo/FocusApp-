@@ -224,7 +224,9 @@ async function makeBatch(){
   for(const k of sideKeys){const key=slot.key+':'+k;if(seen.has(key))throw new Error(slotLabel(slot)+': dieselbe Seite wurde mehrfach zugeordnet.');seen.add(key)}
   const result=analysisById.get(card.dataset.id)||reviewSessions.find(s=>s.id===card.dataset.id)?.gymAnalysis;
   const analysis=result?.slot===slot.key&&result.side===side?result:null;
-  entries.push({i:card.dataset.id,e:slot.idx,s:slot.set,side,r:counts,q:analysis?.confidence||'manuell',src:analysis?.source||'manual',n:analysis?.notes||['Wiederholungen manuell bestätigt; keine automatische Technikbewertung.'],t:analysis?.cadence??null,rom:!!analysis?.shorter,m:analysis?.movement??null,corrected:!!analysis&&formatReps(analysis)!==counts.join(' / ')});
+  if(!card.querySelector('.gym-approved').checked&&!card.querySelector('.gym-confirm').hidden)
+   throw Error(slotLabel(slot)+': bitte unsichere Schätzung prüfen und bestätigen.');
+  entries.push({i:card.dataset.id,w:reviewSessions.find(s=>s.id===card.dataset.id)?.gymTarget?.weight||'',e:slot.idx,s:slot.set,side,r:counts,q:analysis?.confidence||'manuell',src:analysis?.source||'manual',n:analysis?.notes||['Wiederholungen manuell bestätigt; keine automatische Technikbewertung.'],t:analysis?.cadence??null,rom:!!analysis?.shorter,m:analysis?.movement??null,corrected:!!analysis&&formatReps(analysis)!==counts.join(' / ')});
  }
  const id=makeId(),batch={v:1,id,date,code,entries};
  localSet(PENDING_PREFIX+id,{ids:entries.map(x=>x.i),createdAt:Date.now()});
@@ -274,18 +276,13 @@ async function consumeReceipt(receipt){
  const pending=localGet(PENDING_PREFIX+receipt.id);
  if(!pending)return;
  const acknowledged=new Set(receipt.ids.filter(id=>pending.ids.includes(id)));
- if(!acknowledged.size)return;
+ if(!acknowledged.size||acknowledged.size!==pending.ids.length)return;
  const receiptKey=receipt.id+':'+[...acknowledged].sort().join(',');if(processed.has(receiptKey))return;processed.add(receiptKey);
  let count=0;
  try{
-  for(const id of acknowledged){
-   const session=await dbGet('sessions',id);
-   if(!session||session.gymPending!==receipt.id)continue;
-   session.blob=null;session.thumbnail=null;session.mediaType='analysed';session.gymExportedAt=Date.now();session.gymPending=null;
-   await dbPut('sessions',session);count++;
-  }
-  const remaining=pending.ids.filter(id=>!acknowledged.has(id));
-  if(remaining.length)localSet(PENDING_PREFIX+receipt.id,{...pending,ids:remaining});else localStorage.removeItem(PENDING_PREFIX+receipt.id);
+  await releaseSession({id:receipt.id,entries:[...acknowledged].map(i=>({i}))},true);
+  count=acknowledged.size;
+  localStorage.removeItem(PENDING_PREFIX+receipt.id);
   localStorage.removeItem(RECEIPT_PREFIX+receipt.id);
   if(count){showToast(count+' Videos nach bestätigter FitPlan-Speicherung freigegeben.');await renderLibrary();await renderStats();await updateStorage();if(!$('gymReviewPanel').hidden)await loadReview()}
  }catch(e){processed.delete(receiptKey);showToast('Videos konnten nicht freigegeben werden: '+e.message)}
@@ -331,7 +328,7 @@ async function syncPlan(batch){
   return receipt;
  }finally{clearTimeout(timer);frame.remove()}
 }
-async function releaseSession(batch){
+async function releaseSession(batch,manual=false){
  const db=await openDB();
  await new Promise((resolve,reject)=>{
   const tx=db.transaction(['sessions','chunks','frames'],'readwrite');
@@ -341,7 +338,7 @@ async function releaseSession(batch){
    const req=sessions.get(entry.i);
    req.onsuccess=()=>{
     const s=req.result;
-    if(!s?.blob||s.gymAuto!==batch.id||s.gymTarget?.date!==batch.date||s.gymTarget?.code!==batch.code){tx.abort();return}
+    if(!s?.blob||(manual?s.gymPending!==batch.id:(s.gymAuto!==batch.id||s.gymTarget?.date!==batch.date||s.gymTarget?.code!==batch.code))){tx.abort();return}
     s.blob=null;s.thumbnail=null;s.mediaType='analysed';s.gymExportedAt=Date.now();s.gymAuto=null;s.gymPending=null;
     sessions.put(s);
     for(const name of ['chunks','frames']){
