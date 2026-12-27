@@ -70,10 +70,35 @@ function openDB() {
   }).catch(error => { dbPromise = null; throw error; });
   return dbPromise;
 }
-async function dbPut(name, data) {
+// Some WebKit storage backends reject Blob values. Preserve bytes and MIME on retry.
+function readMedia(value){
+ if(!value)return value;
+ for(const key of ['blob','thumbnail']){
+  if(value[key] instanceof ArrayBuffer)value[key]=new Blob([value[key]],{type:value[key+'Type']||value.mime||''});
+ }
+ return value;
+}
+async function dbPut(name,data){
+ const binary=/AppleWebKit/.test(navigator.userAgent)&&!/(Chrome|Chromium)\//.test(navigator.userAgent);
+ if(binary&&(data.blob instanceof Blob||data.thumbnail instanceof Blob))return putBinary(name,data);
+ try{return await putRecord(name,data)}
+ catch(error){
+  if(error.name==='QuotaExceededError'||!(data.blob instanceof Blob||data.thumbnail instanceof Blob))throw error;
+  return putBinary(name,data);
+ }
+}
+async function putBinary(name,data){
+  const retry={...data};
+  for(const key of ['blob','thumbnail']){
+   if(data[key] instanceof Blob){retry[key+'Type']=data[key].type;retry[key]=await data[key].arrayBuffer()}
+  }
+  await putRecord(name,retry);
+}
+async function putRecord(name, data) {
   const db = await openDB();
   return new Promise((resolve,reject) => {
-    const tx = db.transaction(name, 'readwrite'); tx.objectStore(name).put(data);
+    const tx = db.transaction(name, 'readwrite'); const write=tx.objectStore(name).put(data);
+    write.onerror=()=>reject(write.error||new Error('Speichervorgang fehlgeschlagen.'));
     tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error || new Error('Speichern fehlgeschlagen.'));
     tx.onabort = () => reject(tx.error || new Error('Speicher voll oder blockiert.'));
   });
@@ -82,7 +107,7 @@ async function dbGet(name, key) {
   const db = await openDB();
   return new Promise((resolve,reject) => {
     const req = db.transaction(name, 'readonly').objectStore(name).get(key);
-    req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error);
+    req.onsuccess = () => resolve(readMedia(req.result)); req.onerror = () => reject(req.error);
   });
 }
 async function dbAll(name, sid) {
@@ -90,7 +115,7 @@ async function dbAll(name, sid) {
   return new Promise((resolve,reject) => {
     const store = db.transaction(name, 'readonly').objectStore(name);
     const req = sid === undefined ? store.getAll() : store.index('sid').getAll(IDBKeyRange.only(sid));
-    req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error);
+    req.onsuccess = () => resolve(req.result.map(readMedia)); req.onerror = () => reject(req.error);
   });
 }
 async function dbDelete(name, key) {
@@ -148,7 +173,7 @@ function updateUI() {
   $('cameraStage').classList.toggle('has-video',recording && active.mode !== 'timer');
   preview.classList.toggle('front',cameraFacing === 'user');
   $('flipCamera').disabled = recording;
-  for (const id of ['sessionTitle','sessionCategory','goalMinutes','pomodoroEnabled','cameraLens','detectLenses','gymDate','gymDay','gymSlot','gymSide','gymOpenReview']) $(id).disabled = recording;
+  for (const id of ['sessionTitle','sessionCategory','goalMinutes','pomodoroEnabled','cameraLens','detectLenses','gymDate','gymDay','gymSlot','gymSide','gymWeight']) if($(id))$(id).disabled = recording;
   document.querySelectorAll('.mode-btn').forEach(b=>b.disabled=recording);
 }
 function currentDuration(a=active) {
@@ -201,19 +226,16 @@ async function createCameraStream(useMic=false) {
   devices=await listCameras().catch(()=>devices);
   let track=stream.getVideoTracks()[0];
   if(choice==='wide'){
-   const wide=devices.find(d=>d.kind==='videoinput'&&isWideLabel(d.label))||devices.find(d=>d.kind==='videoinput'&&/back.*(?:triple|dual)|rück.*(?:dreifach|dual)/i.test(d.label));
+   const wide=devices.find(d=>d.kind==='videoinput'&&isWideLabel(d.label));
    if(wide&&track.getSettings?.().deviceId!==wide.deviceId){
     stream.getTracks().forEach(t=>t.stop());
     stream=await requestStream({audio,video:{...base,deviceId:{exact:wide.deviceId}}},useMic);
     track=stream.getVideoTracks()[0];
    }
-   const capabilities=track.getCapabilities?.()||{};
-   if(!isWideLabel(track.label)&&Number(capabilities.zoom?.min)<1){
-    try{await track.applyConstraints({advanced:[{zoom:capabilities.zoom.min}]})}catch{}
-   }
    const actual=track.getSettings?.()||{};
-   const verified=isWideLabel(track.label)||(typeof actual.zoom==='number'&&actual.zoom<1);
-   $('cameraLensStatus').textContent=verified?'Weitwinkel aktiv: '+(track.label||actual.zoom+'×'):'Der Browser stellt kein überprüfbares 0,5×-Objektiv bereit. Standard-Rückkamera aktiv. Alternativ native 0,5×-Aufnahme importieren.';
+   const verified=isWideLabel(track.label)&&(actual.facingMode!=='user')&&(!wide||!actual.deviceId||actual.deviceId===wide.deviceId);
+   if(!verified){$('cameraLensStatus').textContent='Kein bestätigtes Ultraweitwinkel. Wähle 1× oder importiere eine 0,5×-Aufnahme.';throw Error($('cameraLensStatus').textContent)}
+   $('cameraLensStatus').textContent='0,5× aktiv · '+track.label;
   }else $('cameraLensStatus').textContent='Aktive Kamera: '+(track.label||choice);
   cameraFacing=track.getSettings?.().facingMode||cameraFacing;
   return stream;
@@ -386,6 +408,7 @@ async function stopSession() {
     await completeDraft(a.id,a);
     window.FocusGym?.onSaved(a.gymTarget);
     showToast('Session gespeichert – du findest sie unter Sessions.',5100);
+    return true;
   } catch(error) {
     // Deliberately retain IndexedDB draft, raw video chunks and sampled frames.
     showToast('Export fehlgeschlagen. Deine Rohdaten bleiben unter Sessions zur Rettung erhalten: '+(error.message||''),7500);

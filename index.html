@@ -44,7 +44,7 @@
           <div class="studio-body">
             <div class="gym-panel" id="gymTargetPanel">
               <h3>Gym · Satz zuordnen</h3>
-              <details class="gym-day-setup"><summary id="gymDaySummary">Trainingstag wählen</summary><div class="field-grid"><label class="field"><span>TRAININGSDATUM</span><input id="gymDate" type="date"></label><label class="field"><span>TRAININGSTAG</span><select id="gymDay"></select></label></div></details>
+              <details class="gym-day-setup"><summary id="gymDaySummary">Trainingstag wählen</summary><div class="field-grid"><label class="field"><span>TRAININGSDATUM</span><input id="gymDate" type="date"></label><label class="field"><span>TRAININGSTAG</span><select id="gymDay"></select></label></div><label class="field"><span>GEWICHT · OPTIONAL BEI EINTRAG IN FITPLAN</span><input id="gymWeight" maxlength="60" placeholder="z. B. 12,5 kg oder 4P"></label></details>
               <label class="field"><span>ÜBUNG / SATZ</span><select id="gymSlot"></select></label>
               <label class="field" id="gymSideWrap" hidden><span>SEITE</span><select id="gymSide"><option value="both">Beide Seiten nacheinander</option><option value="L">Nur links</option><option value="R">Nur rechts</option><option value="single">Ein Satz / beidbeinig</option></select></label>
               <p class="helper gym-setup-hint">Nächster Satz wird automatisch vorausgewählt. Überspringen durch andere Auswahl.</p>
@@ -59,7 +59,7 @@
             </div>
             <div class="field-grid secondary-fields work-fields"><label class="field"><span>ZEITZIEL (MINUTEN)</span><input id="goalMinutes" type="number" min="0" max="480" step="5" value="0" inputmode="numeric" aria-describedby="goalHelp"></label><div class="field field-toggle"><span>POMODORO 25/5</span><label class="switch"><input id="pomodoroEnabled" type="checkbox"><span class="switch-track"></span></label></div></div>
             <p class="helper work-fields" id="goalHelp">0 = ohne Zeitlimit. Pomodoro erinnert dich alle 25 Minuten an eine Pause.</p>
-            <p id="modeExplanation" class="small-note">Gym-Video: ein Satz pro Aufnahme, anschließend gemeinsam exportieren.</p>
+            <p id="modeExplanation" class="small-note">Gym-Video: ein Satz pro Aufnahme, anschließend automatisch in FitPlan speichern.</p>
           </div>
         </div>
         <div class="feature-row"><div class="feature"><span class="feature-icon">↘</span><b>Wenig Speicher</b><p>Intelligent ausgedünnte Zeitraffer-Bilder.</p></div><div class="feature"><span class="feature-icon">◈</span><b>Ohne Cloud</b><p>Deine Aufnahmen bleiben im Browser.</p></div></div>
@@ -105,7 +105,7 @@
   <dialog id="videoDialog" class="video-dialog"><div class="dialog-top"><strong id="dialogTitle">Deine Session</strong><button id="closeDialog" aria-label="Schließen" type="button">✕</button></div><video id="savedVideo" playsinline controls></video><img id="savedImage" alt="Gespeicherte Bildübersicht" hidden><p id="dialogInfo"></p><button class="primary-button" id="shareVideo" type="button">↓ Teilen / Speichern</button></dialog>
   <script src="gym-plan.js?v=4" defer></script>
   <script src="gym-analysis.js?v=4" defer></script>
-  <script src="gym-integration.js?v=5" defer></script>
-  <script src="app.js?v=5" defer></script>
+  <script src="gym-integration.js?v=6" defer></script>
+  <script src="app.js?v=6" defer></script>
 </body>
 </html>

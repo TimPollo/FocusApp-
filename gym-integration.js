@@ -33,7 +33,7 @@ function updateSide(){
  const sel=slots(selectedCode).find(s=>s.key===selectedSlot),wrap=$('gymSideWrap');
  wrap.hidden=!sel?.unilateral;
  if(!sel?.unilateral)$('gymSide').value='single';
- else if($('gymSide').value==='single')$('gymSide').value='both';
+ else if($('gymSide').value==='single')$('gymSide').value='L';
 }
 function renderRecordingPicker(){
  $('gymDate').value=selectedDate;$('gymDay').innerHTML=dayOptions();$('gymDay').value=selectedCode;
@@ -54,7 +54,7 @@ function target(){
  if(selectedMode!=='video')return null;
  const s=slots(selectedCode).find(x=>x.key===selectedSlot);
  if(!s)return null;
- return {date:selectedDate,code:selectedCode,exerciseId:s.exerciseId,idx:s.idx,set:s.set,side:s.unilateral?$('gymSide').value:'single',name:s.name};
+ return {weight:$('gymWeight')?.value.trim()||'',date:selectedDate,code:selectedCode,exerciseId:s.exerciseId,idx:s.idx,set:s.set,side:s.unilateral?$('gymSide').value:'single',name:s.name};
 }
 function onSaved(savedTarget){
  if(!savedTarget)return;
@@ -63,6 +63,7 @@ function onSaved(savedTarget){
  // If the user films L and R separately, keep the same set for the other side.
  if(savedTarget.side==='L'){ $('gymSide').value='R';saveSelection();return; }
  if(savedTarget.side==='R')$('gymSide').value='L';
+ if(list[pos+1]?.idx!==savedTarget.idx&&$('gymWeight'))$('gymWeight').value='';
  if(pos<list.length-1)selectedSlot=list[pos+1].key;
  renderRecordingPicker();
 }
@@ -155,7 +156,7 @@ function showResult(card,result){
  confirm.hidden=false;card.querySelector('.gym-approved').checked=result.confidence==='hoch'&&result.source==='pose'&&result.counts.length>0;
 }
 async function runAnalysis(cards){
- if(running)return;
+ if(running||finishing)return;
  running=true;
  $('gymAnalyzeAll').disabled=true;$('gymTransfer').disabled=true;
  let wake=null;try{wake=await navigator.wakeLock?.request('screen')}catch{}
@@ -207,7 +208,7 @@ async function importFiles(files){
  await renderLibrary();await loadReview();
 }
 async function makeBatch(){
- if(running)return;
+ if(running||finishing)return;
  const code=$('gymReviewDay').value,date=$('gymReviewDate').value;
  if(!validDate(date))throw new Error('Datum fehlt.');
  const cards=[...$('gymReviewList').querySelectorAll('.gym-review-row')].filter(c=>c.querySelector('.gym-include').checked);
@@ -304,17 +305,116 @@ async function openReview(){
  $('gymReviewDay').innerHTML=dayOptions();$('gymReviewDay').value=selectedCode;
  await loadReview({preferLatest:true});$('gymReviewPanel').scrollIntoView({block:'start',behavior:'smooth'});
 }
+const RESUME='focus-gym-auto-v6';
+let finishing=false;
+async function syncPlan(batch){
+ const frame=document.createElement('iframe');
+ frame.hidden=true;frame.title='Trainingsplan speichern';
+ let timer;
+ try{
+  await new Promise((resolve,reject)=>{
+   timer=setTimeout(()=>reject(Error('FitPlan nicht erreichbar.')),30000);
+   frame.onload=resolve;frame.onerror=()=>reject(Error('FitPlan offline.'));
+   frame.src=FIT_URL+'?focus-sync=1';document.body.append(frame);
+  });
+  const api=frame.contentWindow;
+  if(!api.FitGym?.saveSession)throw Error('FitPlan aktualisieren.');
+  if(!await api.fitReady){
+   const link=document.createElement('a');link.href=FIT_URL+'?focus-login=1';
+   link.className='primary-button';link.textContent='Einmalig in FitPlan anmelden';
+   $('gymTransferStatus').replaceChildren(link);
+   throw Error('Bitte FitPlan in diesem Fenster verbinden.');
+  }
+  const receipt=await api.FitGym.saveSession(batch);
+  if(receipt?.id!==batch.id||receipt.ids.length!==batch.entries.length||batch.entries.some(e=>!receipt.ids.includes(e.i)))
+    throw Error('FitPlan hat nicht alle Sätze bestätigt.');
+  return receipt;
+ }finally{clearTimeout(timer);frame.remove()}
+}
+async function releaseSession(batch){
+ const db=await openDB();
+ await new Promise((resolve,reject)=>{
+  const tx=db.transaction(['sessions','chunks','frames'],'readwrite');
+  tx.oncomplete=resolve;tx.onabort=()=>reject(Error('Lokale Löschung ausstehend.'));
+  const sessions=tx.objectStore('sessions');
+  for(const entry of batch.entries){
+   const req=sessions.get(entry.i);
+   req.onsuccess=()=>{
+    const s=req.result;
+    if(!s?.blob||s.gymAuto!==batch.id||s.gymTarget?.date!==batch.date||s.gymTarget?.code!==batch.code){tx.abort();return}
+    s.blob=null;s.thumbnail=null;s.mediaType='analysed';s.gymExportedAt=Date.now();s.gymAuto=null;s.gymPending=null;
+    sessions.put(s);
+    for(const name of ['chunks','frames']){
+     const store=tx.objectStore(name),keys=store.index('sid').getAllKeys(entry.i);
+     keys.onsuccess=()=>keys.result.forEach(key=>store.delete(key));
+    }
+   };
+  }
+ });
+}
+async function finishTraining(resume=null){
+ if(finishing||running||busy)return;
+ finishing=true;
+ const status=$('gymReviewStatus'),button=$('gymOpenReview');
+ let wake;
+ try{
+  if(active){if(active.mode!=='video'||!await stopSession())throw Error('Letzter Satz noch nicht gespeichert.')}
+  button.disabled=true;
+  $('gymReviewPanel').inert=true;
+  const date=resume?.date||selectedDate,code=resume?.code||selectedCode;
+  const all=await dbAll('sessions');
+  const clips=all.filter(s=>s.mode==='video'&&s.gymTarget?.date===date&&s.gymTarget?.code===code&&!s.gymExportedAt&&(!resume||resume.ids.includes(s.id)));
+  if(!clips.length){if(resume)localStorage.removeItem(RESUME);else await openReview();return}
+  await switchTab('library');
+  $('gymReviewPanel').hidden=false;$('gymReviewDate').value=date;$('gymReviewDay').innerHTML=dayOptions();$('gymReviewDay').value=code;
+  await loadReview();status.scrollIntoView({block:'center'});
+  if(clips.some(s=>s.status!=='complete'||!s.blob)||resume&&resume.ids.length!==clips.length)throw Error('Aufnahme unvollständig. Bitte Sessions prüfen.');
+  if(clips.some(s=>s.gymPending))throw Error('Manueller Import offen. Bitte zuerst die Bestätigung in FitPlan prüfen.');
+  const id=resume?.id||makeId(),ids=clips.map(c=>c.id);
+  localSet(RESUME,{date,code,id,ids});
+  try{wake=await navigator.wakeLock?.request('screen')}catch{}
+  const entries=[],issues=[];
+  for(const [i,s] of clips.entries()){
+   const t=s.gymTarget,ex=PLAN.exercises[t.exerciseId];
+   status.textContent='Video '+(i+1)+' von '+clips.length+' · Analyse auf diesem Gerät …';
+   try{
+    if(!ex||ex.dbIndex!==t.idx)throw Error('Zuordnung prüfen.');
+    const a=resume&&s.gymAuto===id&&s.gymAnalysis?s.gymAnalysis:await GymAnalysis.analyze(s.blob,t.exerciseId,{side:t.side});
+    const result={...a,slot:t.idx+':'+t.set,side:t.side,code};
+    s.gymAnalysis=result;s.gymAuto=id;analysisById.set(s.id,result);
+    await dbPut('sessions',s);
+    if(a.source!=='pose'||a.confidence!=='hoch'||!parseReps(formatReps(a),t.side,ex.unilateral))throw Error('Erkennung prüfen.');
+    const quality=a.shorter||a.movement>18||a.cadence<1.2?'Ausführung prüfen':'Gleichmäßiger Bewegungsverlauf';
+    entries.push({i:s.id,e:t.idx,s:t.set,side:t.side,r:a.counts,q:a.confidence,src:a.source,
+     n:[quality,ex.cues[1],...(a.notes||[]).slice(0,2)],t:a.cadence,rom:!!a.shorter,m:a.movement,w:t.weight||''});
+   }catch(e){issues.push(s.title+' · '+e.message)}
+  }
+  await loadReview();
+  if(issues.length){localStorage.removeItem(RESUME);throw Error(issues.join(' / '))}
+  const batch={v:1,id,date,code,entries};
+  status.textContent='Speichere und prüfe alle Sätze in FitPlan …';
+  await syncPlan(batch);
+  await releaseSession(batch);
+  localStorage.removeItem(RESUME);
+  $('gymTransferStatus').replaceChildren();
+  analysisById.clear();await loadReview();await renderLibrary();await renderStats();await updateStorage();
+  status.textContent=entries.length+' Videos ausgewertet · in FitPlan gespeichert · Videos gelöscht.';
+  showToast(status.textContent);
+ }catch(e){status.textContent=e.message+' · Keine automatische Löschung ohne Bestätigung.';showToast(status.textContent,7000)}
+ finally{if(wake)try{await wake.release()}catch{}finishing=false;button.disabled=false;$('gymReviewPanel').inert=false}
+}
 function initialize(){
  const saved=localGet(SELECT_KEY,{});selectedDate=saved.date===dateNow()?saved.date:dateNow();
  selectedCode=saved.date===selectedDate&&PLAN.days.some(d=>d.code===saved.code)?saved.code:defaultDay(selectedDate);
  selectedSlot=saved.date===selectedDate?saved.slot:'';
  $('gymSide').value=saved.side||'both';
  renderRecordingPicker();
- $('gymDate').addEventListener('change',e=>{selectedDate=e.target.value||dateNow();selectedCode=defaultDay(selectedDate);selectedSlot='';renderRecordingPicker()});
- $('gymDay').addEventListener('change',e=>{selectedCode=e.target.value;selectedSlot='';renderRecordingPicker()});
- $('gymSlot').addEventListener('change',e=>{selectedSlot=e.target.value;updateSide();saveSelection()});
+ $('gymDate').addEventListener('change',e=>{if($('gymWeight'))$('gymWeight').value='';selectedDate=e.target.value||dateNow();selectedCode=defaultDay(selectedDate);selectedSlot='';renderRecordingPicker()});
+ $('gymDay').addEventListener('change',e=>{if($('gymWeight'))$('gymWeight').value='';selectedCode=e.target.value;selectedSlot='';renderRecordingPicker()});
+ $('gymSlot').addEventListener('change',e=>{if($('gymWeight'))$('gymWeight').value='';selectedSlot=e.target.value;updateSide();saveSelection()});
  $('gymSide').addEventListener('change',saveSelection);
- $('gymOpenReview').addEventListener('click',()=>openReview().catch(e=>showToast(e.message)));
+ $('gymOpenReview').addEventListener('click',()=>finishTraining());
+ const resume=localGet(RESUME);if(resume)setTimeout(()=>finishTraining(resume),500);
  $('gymLibraryReview').addEventListener('click',()=>openReview().catch(e=>showToast(e.message)));
  $('gymReviewDate').addEventListener('change',()=>{$('gymReviewDay').value=defaultDay($('gymReviewDate').value);loadReview().catch(e=>showToast(e.message))});
  $('gymReviewDay').addEventListener('change',()=>loadReview().catch(e=>showToast(e.message)));
@@ -330,5 +430,5 @@ function initialize(){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkReceipts()});
  checkReceipts().catch(()=>{});
 }
-global.FocusGym={initialize,updateGymMode,target,onSaved,openReview,checkReceipts};
+global.FocusGym={syncPlan,finishTraining,initialize,updateGymMode,target,onSaved,openReview,checkReceipts};
 })(window);
