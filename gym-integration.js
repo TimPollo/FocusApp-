@@ -173,7 +173,7 @@ async function runAnalysis(cards){
    try{
     $('gymReviewStatus').textContent=`Video ${index+1} von ${cards.length} · Modell / Analyse läuft lokal …`;
     const from=Number(card.querySelector('.gym-start').value)||0,end=Number(card.querySelector('.gym-end').value)||undefined;
-    const analysis=await GymAnalysis.analyze((await dbGet('sessions',session.id)).blob,slot.exerciseId,{side,start:from,end,onProgress:p=>{output.textContent='Analysiere lokal · '+Math.round(p*100)+' %';}});
+    const analysis=await GymAnalysis.analyze((await dbGet('sessions',session.id)).blob,slot.exerciseId,{side,start:from,end,onProgress:(p,again)=>{output.textContent=(again?'Kontrollzählung · ':'Analysiere lokal · ')+Math.round(p*100)+' %';}});
     const result={...analysis,slot:key,code,side};
     analysisById.set(session.id,result);
     card.querySelector('.gym-reps').value=formatReps(result);
@@ -427,7 +427,7 @@ async function copyFilm(){
   const date=$('gymReviewDate').value,code=$('gymReviewDay').value;
   const cards=[...$('gymReviewList').querySelectorAll('.gym-review-row')].filter(c=>c.querySelector('.gym-include').checked);
   if(!cards.length||!validDate(date))throw Error('Training und Videos auswählen.');
-  const batch={v:1,id:makeId(),date,code,entries:[]},seen=new Set(),clips=[];
+  const batch={v:1,film:true,id:makeId(),date,code,entries:[]},seen=new Set(),clips=[];
   for(const card of cards){
    const s=reviewSessions.find(x=>x.id===card.dataset.id);
    const slot=slots(code).find(x=>x.key===card.querySelector('.gym-assign').value);
@@ -451,17 +451,18 @@ async function copyFilm(){
    const card=cards[index],slot=slots(code).find(x=>x.idx===e.e);
    let a;
    try{
-    a=await GymAnalysis.analyze((await dbGet('sessions',e.i)).blob,slot.exerciseId,{side:e.side,start:Number(card.querySelector('.gym-start').value)||0,end:Number(card.querySelector('.gym-end').value)||undefined,onProgress:p=>status.textContent=msg+' · '+Math.round(p*100)+' %'});
+    a=await GymAnalysis.analyze((await dbGet('sessions',e.i)).blob,slot.exerciseId,{side:e.side,start:Number(card.querySelector('.gym-start').value)||0,end:Number(card.querySelector('.gym-end').value)||undefined,onProgress:(p,again)=>status.textContent=(again?'Kontrollzählung '+(index+1)+' / '+cards.length:msg)+' · '+Math.round(p*100)+' %'});
    }catch{a={notes:['Video nicht zuverlässig auswertbar. Wiederholungen eintragen.']}}
    const count=parseReps(formatReps(a),e.side,slot.unilateral);
    Object.assign(e,{r:count||Array(e.side==='both'?2:1).fill(null),q:count?a.confidence:'unzureichend',src:a.source||'manual',n:[...(a.notes||[]),PLAN.exercises[slot.exerciseId]?.cues?.[1]].filter(Boolean),t:a.cadence,rom:!!a.shorter,m:a.movement});
   }
-  status.textContent='Trainingsvideo wird geschnitten …';
+  status.textContent='Trainingsvideo wird geschnitten. FocusFrame geöffnet lassen …';
   await new Promise((resolve,reject)=>{
-   global.filmDone=error=>error?reject(Error(error)):resolve();
+   const timeout=setTimeout(()=>reject(Error('Schnitt ohne Rückmeldung. Aufnahmen bleiben erhalten.')),30*60*1000);
+   global.filmDone=error=>{clearTimeout(timeout);error?reject(Error(error)):resolve()};
    window.webkit.messageHandlers.focusFilm.postMessage({clips,text:JSON.stringify(batch)});
   });
-  status.textContent=clips.length+' Aufnahmen vom '+date.split('-').reverse().join('.')+' kopiert. In Proteinplan „Training einfügen“ wählen.';
+  status.textContent=clips.length+' Aufnahmen vom '+date.split('-').reverse().join('.')+' kopiert. Innerhalb einer Stunde in Proteinplan „Training einfügen“ wählen.';
  }catch(error){status.textContent=error.message}
  finally{filmCache=null;filmSources=[];global.filmDone=null;$('libraryList').inert=false;busy=false;cutting=false;$('gymReviewPanel').inert=false;$('copyFilm').disabled=false;if(lock)await lock.release().catch(()=>{})}
 }

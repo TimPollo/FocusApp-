@@ -1,5 +1,5 @@
-const CACHE = 'focusframe-gold-v9';
-const SHELL = ['./', './index.html', './styles.css?v=9', './app.js?v=9', './gym-plan.js?v=4', './gym-analysis.js?v=9', './gym-integration.js?v=9', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const CACHE = 'focusframe-gold-v10';
+const SHELL = ['./', './index.html', './styles.css?v=9', './app.js?v=9', './gym-plan.js?v=4', './gym-analysis.js?v=10', './gym-integration.js?v=10', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
 });

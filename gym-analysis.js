@@ -363,7 +363,7 @@ async function analyzeSessionClip(blob,exerciseId,opts={}){
  const [a,b]=first.ranges[0],start=Math.max(0,Math.floor(a)-2),end=Math.ceil(b)+2;
  if(end-start>=90||start===0||!Number.isFinite(end))return first;
  try{
-  const repeat=await analyze(blob,exerciseId,{...opts,start,end});
+  const repeat=await analyze(blob,exerciseId,{...opts,start,end,onProgress:p=>opts.onProgress?.(p,true)});
   if(repeat.source==='pose'&&repeat.confidence==='hoch'&&repeat.counts.length===1&&
      repeat.counts[0]===first.counts[0]&&Math.abs(repeat.ranges[0][0]-a)<2&&
      Math.abs(repeat.ranges[0][1]-b)<2&&repeat.shorter===first.shorter){
