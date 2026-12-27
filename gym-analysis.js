@@ -241,14 +241,29 @@ function onVideo(video,event,timeout=12000){
  return new Promise((resolve,reject)=>{
   const finish=(error)=>{clearTimeout(timer);video.removeEventListener(event,ok);video.removeEventListener('error',fail);error?reject(error):resolve()};
   const ok=()=>finish(),fail=()=>finish(new Error('Video konnte nicht gelesen werden.'));
-  const timer=setTimeout(()=>finish(new Error('Videoantwort hat zu lange gedauert.')),timeout);
+  const timer=setTimeout(()=>finish(new Error('Video nicht bereit ('+event+', '+video.currentTime.toFixed(2)+' s, Status '+video.readyState+').')),timeout);
   video.addEventListener(event,ok,{once:true});video.addEventListener('error',fail,{once:true});
  });
 }
 async function seek(video,t){
- if(Math.abs(video.currentTime-t)<.03&&video.readyState>=2)return;
- const ready=onVideo(video,'seeked',10000);
- video.currentTime=t;await ready;
+ if(Math.abs(video.currentTime-t)<.03&&video.readyState>=2&&!video.seeking)return;
+ // WebKit can suppress seeked at time zero and for an already decoded frame.
+ const target=Math.min(Math.max(t,.012),video.duration-.01);
+ for(let attempt=0;attempt<2;attempt++){
+  const desired=target+attempt*.012;
+  const ready=()=>!video.seeking&&video.readyState>=2&&Math.abs(video.currentTime-desired)<.05;
+  const changed=new Promise((resolve,reject)=>{
+   const clear=()=>{clearInterval(check);clearTimeout(timer);video.removeEventListener('seeked',done);video.removeEventListener('error',failed)};
+   const done=()=>{if(ready()){clear();resolve(true)}};
+   const failed=()=>{clear();reject(Error('Dekodierung fehlgeschlagen.'))};
+   const timer=setTimeout(()=>{clear();resolve(false)},5000);
+   const check=setInterval(done,100);
+   video.addEventListener('seeked',done);video.addEventListener('error',failed);
+   video.currentTime=desired;
+  });
+  if(await changed)return;
+ }
+ throw Error('Videobild fehlt bei '+t.toFixed(2)+' s, Status '+video.readyState+'.');
 }
 function analysisNotes(groups,source,poseRows,profile,exerciseId){
  const reps=groups.flat(),durations=reps.map(r=>r.duration),amp=reps.map(r=>r.amplitude);
@@ -279,7 +294,7 @@ async function analyze(blob,exerciseId,opts={}){
  const video=document.createElement('video');video.muted=true;video.playsInline=true;video.preload='auto';
  video.style.cssText='position:fixed;left:-10000px;top:0;width:180px;height:320px;pointer-events:none';
  document.body.append(video);
- const url=URL.createObjectURL(blob);video.src=url;
+ const url=URL.createObjectURL(blob);video.src=url;video.load();
  try{
   if(video.readyState<1)await onVideo(video,'loadedmetadata');
   if(!finite(video.duration)||video.duration<=0)throw new Error('Videodauer nicht lesbar – bitte als MP4 exportieren.');
@@ -336,8 +351,26 @@ async function analyze(blob,exerciseId,opts={}){
   const details=analysisNotes(groups,best?.source,poseRows,profile,exerciseId);
   if(!counts.length)details.notes.push('Keine ausreichend gleichmäßige Wiederholungsfolge erkannt. Kameraposition / Analysezeitraum prüfen oder manuell bestätigen.');
   if(profile.twoSides&&opts.side==='both'&&counts.length!==2)details.notes.push('Zweite Seite kann fehlen oder nicht eindeutig sein. Wiederholungen beider Seiten überprüfen.');
-  return {counts,confidence,source:best?.source||'none',coverage:Math.round(coverage*100),ranges:groups.map(g=>[Math.round(g[0].start*10)/10,Math.round(g.at(-1).end*10)/10]),...details,error};
+  return {counts,confidence,duration,source:best?.source||'none',coverage:Math.round(coverage*100),ranges:groups.map(g=>[Math.round(g[0].start*10)/10,Math.round(g.at(-1).end*10)/10]),...details,error};
  }finally{video.removeAttribute('src');video.load();video.remove();URL.revokeObjectURL(url)}
 }
-global.GymAnalysis={analyze,profile:MAIN,_test:{pickCycles,fixtureSeries,signalForSide,analysisNotes}};
+// Long clips often include setup. Require independent re-sampling of the
+// complete active interval and agreement of both counts before promotion.
+async function analyzeSessionClip(blob,exerciseId,opts={}){
+ const first=await analyze(blob,exerciseId,opts);
+ if(first.duration<90||first.source!=='pose'||first.confidence!=='prüfen'||first.coverage<85||
+    first.ranges.length!==1||first.counts[0]<5||opts.side==='both'||opts.start||opts.end)return first;
+ const [a,b]=first.ranges[0],start=Math.max(0,Math.floor(a)-2),end=Math.ceil(b)+2;
+ if(end-start>=90||start===0||!Number.isFinite(end))return first;
+ try{
+  const repeat=await analyze(blob,exerciseId,{...opts,start,end});
+  if(repeat.source==='pose'&&repeat.confidence==='hoch'&&repeat.counts.length===1&&
+     repeat.counts[0]===first.counts[0]&&Math.abs(repeat.ranges[0][0]-a)<2&&
+     Math.abs(repeat.ranges[0][1]-b)<2&&repeat.shorter===first.shorter){
+    return {...repeat,verifiedWindow:[start,end]};
+  }
+ }catch{}
+ return first;
+}
+global.GymAnalysis={analyze:analyzeSessionClip,profile:MAIN,_test:{pickCycles,fixtureSeries,signalForSide,analysisNotes}};
 })(window);
