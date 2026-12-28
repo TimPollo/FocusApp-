@@ -1,6 +1,6 @@
 /* Shared workout catalog, stable indices used by FitPlan. */
 window.GYM_PLAN = {
-  "version": "2026-12-26-v6",
+  "version": "2026-12-28-v11",
   "name": "Fitnesskeller – Brustfokus",
   "rules": [
     "Maximal 2 Arbeitssätze pro Übung; bei wenig Energie ist 1 Satz ausreichend.",
@@ -12,8 +12,8 @@ window.GYM_PLAN = {
     "db-flat-bench-press": {
       "label": "Kurzhantel-Bankdrücken auf Flachbank",
       "cues": [
-        "Füße fest aufstellen und Schulterblätter stabil halten.",
-        "Hanteln seitlich zur mittleren Brust absenken; Ellbogen etwa 45–60° zum Rumpf.",
+        "Flachbank 0°. Füße fest am Boden, Schulterblätter ruhig am Polster.",
+        "Unterarme unten senkrecht halten. Beide Hanteln auf derselben Höhe über der mittleren Brust stoppen.",
         "Kontrolliert hochdrücken und schmerzfrei absenken."
       ],
       "dbIndex": 20,
@@ -27,8 +27,8 @@ window.GYM_PLAN = {
     "incline-cable-fly": {
       "label": "Kabel-Flys liegend auf Schrägbank",
       "cues": [
-        "Bank 20–35° mittig zwischen den tiefen Rollen; Einzelgriffe verwenden.",
-        "Ellbogen weich halten, Griffe im Bogen über der oberen Brust zusammenführen.",
+        "Lehne als Startwert 30° zur Waagerechten. Bank mittig zwischen den tiefen Rollen ausrichten.",
+        "Ellbogenwinkel im Bogen beibehalten. Die Griffe über der oberen Brust zusammenführen, ohne die Schultern vorzurollen.",
         "Freien Seilweg und gute Erreichbarkeit vor Beginn prüfen."
       ],
       "dbIndex": 21,
@@ -36,14 +36,14 @@ window.GYM_PLAN = {
         "min": 10,
         "max": 15,
         "increaseAt": 16,
-        "reduceBelow": 8
+        "reduceBelow": 6
       }
     },
     "lat-pulldown": {
       "label": "Latzug sitzend mit Zugstange",
       "cues": [
-        "Sitz und Oberschenkelpolster sicher befestigen. Hohe Rolle, Zugstange.",
-        "Ellbogen Richtung Rippen ziehen und leicht zurücklehnen.",
+        "Oberschenkelpolster knapp anlegen. Füße flach, Oberkörper etwa 10–15° zurückgeneigt.",
+        "Stange vor dem Kopf zur oberen Brust führen. Beim Hochlassen den Oberkörper ruhig halten.",
         "Bis zur Montage: einarmiger Latzug im Halbkniestand mit Einzelgriff."
       ],
       "dbIndex": 22,
@@ -57,8 +57,8 @@ window.GYM_PLAN = {
     "chest-supported-cable-row": {
       "label": "Kabelrudern an Schrägbank, brustgestützt mit Ergo-Griff",
       "cues": [
-        "Schrägbank vor tiefem Kabelzug, Brust am Polster.",
-        "Griff Richtung untere Rippen ziehen, Arme kontrolliert öffnen.",
+        "Lehne zunächst 45° zur Waagerechten. Brust am Polster, tiefe Rolle mittig davor.",
+        "Griff zu den unteren Rippen ziehen und kurz stoppen. Die Brust bleibt auch beim Vorlassen am Polster.",
         "Rumpf ruhig halten und Schwung vermeiden."
       ],
       "dbIndex": 23,
@@ -73,8 +73,8 @@ window.GYM_PLAN = {
       "label": "Kabel-Seitheben mit Manschette und gebeugtem Arm",
       "unilateral": true,
       "cues": [
-        "Rolle tief bis knapp unter Hüfthöhe; Manschette am vorgesehenen Oberarm- oder Handgelenkpunkt.",
-        "Ellbogen 60–90° gebeugt, Oberarm etwas vor der Körperseite anheben.",
+        "Rolle unter Hüfthöhe. Manschette fest anlegen und den Ellbogen etwa 60–90° beugen.",
+        "Ellbogen leicht vor dem Körper bis ungefähr Schulterhöhe führen. Schulter und Hüfte bleiben ruhig.",
         "Mit freier Hand abstützen, Last reduzieren und vor starkem Schulterhochziehen stoppen."
       ],
       "dbIndex": 24,
@@ -82,14 +82,14 @@ window.GYM_PLAN = {
         "min": 12,
         "max": 20,
         "increaseAt": 21,
-        "reduceBelow": 10
+        "reduceBelow": 6
       }
     },
     "db-reverse-fly": {
       "label": "Kurzhantel-Reverse-Flys bäuchlings auf Schrägbank",
       "cues": [
-        "Bank 30–45°; Brust auf die Lehne legen.",
-        "Leichte Kurzhanteln bei leicht gebeugten Ellbogen seitlich im Bogen anheben.",
+        "Lehne zunächst 30° zur Waagerechten. Brust ablegen und Füße breit aufstellen.",
+        "Die Ellbogen seitlich auseinanderführen. Bleibt die Brust auf der Bank, kommt der Schwung nicht aus dem Rücken.",
         "Kopf neutral, Schultern nicht hochziehen, langsam absenken."
       ],
       "dbIndex": 25,
@@ -97,15 +97,15 @@ window.GYM_PLAN = {
         "min": 12,
         "max": 20,
         "increaseAt": 21,
-        "reduceBelow": 10
+        "reduceBelow": 6
       }
     },
     "seated-bayesian-curl": {
       "label": "Sitzender einarmiger Cable Stretch Curl (Einzelgriff)",
       "unilateral": true,
       "cues": [
-        "Bank mit Rücken zur tiefen Rolle stellen; Einzelgriff verwenden.",
-        "Oberarm leicht hinter dem Rumpf halten, Unterarm zur Schulter curlen.",
+        "Rückenlehne zunächst 75° zur Waagerechten. Die tiefe Rolle liegt hinter dem arbeitenden Arm.",
+        "Oberarm leicht hinter dem Rumpf halten. Beim Beugen den Ellbogen nicht nach vorn schieben.",
         "Langsam in angenehme Dehnung zurück; bei störender Lehne stehend ausführen."
       ],
       "dbIndex": 26,
@@ -119,8 +119,8 @@ window.GYM_PLAN = {
     "cable-rope-hammer-curl": {
       "label": "Hammer Curls stehend am tiefen Kabelseil",
       "cues": [
-        "Trizepsseil an tiefer Rolle, neutraler Griff mit Daumen oben.",
-        "Ellbogen ruhig am Rumpf halten, beide Unterarme beugen.",
+        "Tiefes Seil, Daumen nach oben. Knie locker und Ellbogen neben den Rippen halten.",
+        "Nur die Unterarme bewegen. Beim Senken die Hüfte unter dem Brustkorb halten.",
         "Kontrolliert absenken und Schwung vermeiden."
       ],
       "dbIndex": 27,
@@ -134,8 +134,8 @@ window.GYM_PLAN = {
     "seated-overhead-rope-extension": {
       "label": "Sitzendes Überkopf-Trizepsstrecken am Kabelseil",
       "cues": [
-        "Bank mit Rücken zum Turm; Seil hinter dem Kopf führen.",
-        "Ellbogen ruhig halten und Arme nach vorn oben strecken.",
+        "Lehne zunächst 80° zur Waagerechten. Rücken zum Turm, Seil hinter dem Kopf.",
+        "Rippen unten halten. Die Ellbogen bleiben beim Strecken möglichst am selben Punkt.",
         "Falls die Bank rutscht, im stabilen Ausfallschritt arbeiten."
       ],
       "dbIndex": 28,
@@ -143,7 +143,7 @@ window.GYM_PLAN = {
         "min": 10,
         "max": 15,
         "increaseAt": 16,
-        "reduceBelow": 8
+        "reduceBelow": 6
       }
     },
     "unilateral-prone-leg-curl": {
@@ -151,8 +151,8 @@ window.GYM_PLAN = {
       "unilateral": true,
       "warmup": "1 sehr leichter Erwärmungssatz × 15–20 je Seite vor den Arbeitssätzen",
       "cues": [
-        "Bauch auf die Bank, Knie an die Drehachse, Rolle knapp oberhalb der Ferse.",
-        "Je eine Ferse zum Gesäß ziehen, Becken ruhig halten.",
+        "Bank flach bei 0°, sofern das Modul dafür vorgesehen ist. Knie an der Drehachse ausrichten und Polster über der Ferse einstellen.",
+        "Ferse zum Gesäß führen. Sobald die Hüfte vom Polster abhebt, den Bewegungsweg verkürzen und die Rückbewegung bremsen.",
         "Am Samstag etwa 3 Wiederholungen im Tank lassen für Belt Squat und RDL."
       ],
       "dbIndex": 29,
@@ -160,14 +160,14 @@ window.GYM_PLAN = {
         "min": 12,
         "max": 15,
         "increaseAt": 16,
-        "reduceBelow": 10
+        "reduceBelow": 6
       }
     },
     "belt-squat": {
       "label": "Pendulum-ähnlicher Belt Squat mit Gewichtsgurt",
       "cues": [
-        "Gurt sicher an der Hüfte befestigen, Füße stabil auf freigegebener Standfläche.",
-        "Knie in Zehenrichtung beugen, kontrolliert absenken und über den ganzen Fuß hochdrücken.",
+        "Nur eine für die Last freigegebene, rutschfeste Standfläche verwenden. Gurt mittig befestigen.",
+        "Beim Absenken Knie in Zehenrichtung führen. Am tiefsten kontrollierbaren Punkt ohne Federn über den ganzen Fuß aufstehen.",
         "Aufbau und Bank als Standplattform müssen freigegeben sein. Bis dahin abgestützter Kurzhantel-Split-Squat."
       ],
       "dbIndex": 30,
@@ -182,8 +182,8 @@ window.GYM_PLAN = {
       "label": "Einbeiniger Beinstrecker sitzend am TrainHard-Modul",
       "unilateral": true,
       "cues": [
-        "Knie an die Drehachse; Rolle vorne knapp oberhalb des Fußes.",
-        "Je ein Bein strecken und kontrolliert zurückführen.",
+        "Lehne zunächst 85° zur Waagerechten, sofern das Modul dies erlaubt. Knieachse und Drehpunkt müssen auf einer Höhe sein.",
+        "Oben kurz halten, dann kontrolliert senken. Becken und Oberschenkel bleiben auf der Sitzfläche.",
         "Hüfte am Sitz halten."
       ],
       "dbIndex": 31,
@@ -191,14 +191,14 @@ window.GYM_PLAN = {
         "min": 10,
         "max": 15,
         "increaseAt": 16,
-        "reduceBelow": 8
+        "reduceBelow": 6
       }
     },
     "calf-raise-block": {
       "label": "Wadenheben am festen Block mit Rack-Abstützung",
       "cues": [
-        "Rutschfesten Block benutzen, am stabilen Rack abstützen.",
-        "Fersen langsam absenken; über Fußballen nach oben drücken.",
+        "Vorfüße sicher auf dem festen Block auflegen, Füße parallel. Am Rack abstützen.",
+        "Oben eine Sekunde halten. Fersen langsam absenken und unten ohne Federn umkehren.",
         "Gewichtsgurt nur bei ausreichendem freiem Weg für Last und Gurt verwenden."
       ],
       "dbIndex": 32,
@@ -206,14 +206,14 @@ window.GYM_PLAN = {
         "min": 10,
         "max": 15,
         "increaseAt": 16,
-        "reduceBelow": 8
+        "reduceBelow": 6
       }
     },
     "kneeling-cable-crunch": {
       "label": "Kniender Kabelcrunch am hohen Seil",
       "cues": [
-        "Auf Matte knien, Seil seitlich am Kopf halten.",
-        "Rippen Richtung Becken einrollen und kontrolliert aufrichten.",
+        "Unter der hohen Rolle knien. Seil neben dem Kopf halten und die Hüfte über den Knien lassen.",
+        "Rippen zum Becken rollen. Der Abstand zwischen Gesäß und Fersen bleibt gleich.",
         "Hüfte ruhig halten."
       ],
       "dbIndex": 33,
@@ -221,14 +221,14 @@ window.GYM_PLAN = {
         "min": 10,
         "max": 15,
         "increaseAt": 16,
-        "reduceBelow": 8
+        "reduceBelow": 6
       }
     },
     "db-incline-bench-press": {
       "label": "Kurzhantel-Schrägbankdrücken (20–35°)",
       "cues": [
-        "Bank 20–35° einstellen, Füße fest aufstellen.",
-        "Hanteln seitlich zur oberen Brust absenken.",
+        "Lehne zunächst 30° zur Waagerechten. Füße fest aufstellen, Schulterblätter stabilisieren.",
+        "Hanteln neben die obere Brust senken. Handgelenke über den Ellbogen halten und beide Seiten gleichzeitig drücken.",
         "Schräg nach oben drücken, Ellbogen in angenehmer Position halten."
       ],
       "dbIndex": 34,
@@ -242,8 +242,8 @@ window.GYM_PLAN = {
     "high-to-low-cable-fly": {
       "label": "High-to-low Kabel-Flys stehend (hohe Rollen)",
       "cues": [
-        "Rollen etwas über Kopfhöhe, Einzelgriffe, stabiler Ausfallschritt.",
-        "Ellbogen leicht gebeugt halten, Oberarme im Bogen nach vorn und unten führen.",
+        "Beide Rollen gleich hoch knapp über Kopfhöhe einstellen. Einen Fuß vorsetzen.",
+        "Hände vor dem unteren Brustbein zusammenführen. Beim Öffnen den Rumpf ruhig und die Ellbogen leicht gebeugt halten.",
         "Griffe vor dem unteren Brustbein zusammenführen; schmerzfrei öffnen. Optional sitzend an steiler Bank, wenn der Seilweg frei bleibt."
       ],
       "dbIndex": 35,
@@ -251,14 +251,14 @@ window.GYM_PLAN = {
         "min": 10,
         "max": 15,
         "increaseAt": 16,
-        "reduceBelow": 8
+        "reduceBelow": 6
       }
     },
     "cable-spider-curl": {
       "label": "Cable Spider Curls mit Brustauflage auf Schrägbank",
       "cues": [
-        "Bank etwa 45°, Brust zur Lehne, tiefe Rolle vor dir.",
-        "Gerade Kabelstange oder Einzelgriffe, Oberarme stabil halten.",
+        "Lehne zunächst 45° zur Waagerechten. Brust auflegen und die tiefe Rolle vor der Bank zentrieren.",
+        "Oberarme senkrecht hängen lassen und dort halten. Beim Beugen bleiben die Schultern unten.",
         "Unterarme beugen, oben kurz anspannen, kontrolliert strecken."
       ],
       "dbIndex": 36,
@@ -272,8 +272,8 @@ window.GYM_PLAN = {
     "barbell-rdl": {
       "label": "Rumänisches Langhantel-Kreuzheben",
       "cues": [
-        "Knie leicht gebeugt, Hüfte weit zurückschieben.",
-        "Langhantel dicht an den Beinen bis zur angenehmen Dehnung führen.",
+        "Stange dicht vor den Oberschenkeln, Knie leicht gebeugt. Den Rumpf vor jeder Wiederholung anspannen.",
+        "Hüfte zurückschieben. Die Stange bleibt dicht am Bein. Stoppen, bevor der Rücken seine Position verändert.",
         "Rücken stabil halten; aus der Hüfte aufrichten."
       ],
       "dbIndex": 37,
@@ -287,8 +287,8 @@ window.GYM_PLAN = {
     "straight-arm-pulldown": {
       "label": "Straight-arm Pulldown am hohen Kabelseil",
       "cues": [
-        "Hohe Rolle, Seil, Oberkörper leicht nach vorn neigen.",
-        "Ellbogen leicht gebeugt lassen und Winkel beibehalten.",
+        "Hohe Rolle, einen Schritt zurücktreten. Rumpf leicht nach vorn neigen und Ellbogen leicht beugen.",
+        "Seil im Bogen zu den Oberschenkeln ziehen. Den Ellbogenwinkel bis zur Rückkehr beibehalten.",
         "Oberarme im Bogen Richtung Oberschenkel und wieder kontrolliert zurückführen."
       ],
       "dbIndex": 38,
@@ -296,14 +296,14 @@ window.GYM_PLAN = {
         "min": 10,
         "max": 15,
         "increaseAt": 16,
-        "reduceBelow": 8
+        "reduceBelow": 6
       }
     },
     "close-grip-barbell-bench-press": {
       "label": "Enges Langhantel-Bankdrücken auf Flachbank mit Safetys",
       "cues": [
-        "Schulterbreiter Griff, Safetys vorab mit leerer Stange testen.",
-        "Stange zur unteren Brust senken und hochdrücken.",
+        "Flachbank 0°. Etwa schulterbreit greifen und die Sicherungen vorab mit leerer Stange testen.",
+        "Stange zur unteren Brust führen. Unten Handgelenke über den Ellbogen halten und ohne Abprallen drücken.",
         "Kontrollierte Arbeit mit Wiederholungsreserve."
       ],
       "dbIndex": 39,
@@ -314,18 +314,18 @@ window.GYM_PLAN = {
         "reduceBelow": 6
       }
     },
-    "seated-db-shoulder-press": {
-      "label": "Kurzhantel-Schulterdrücken sitzend auf steiler Bank",
+    "standing-barbell-press": {
+      "label": "Langhantel-Schulterdrücken im Stehen",
       "cues": [
-        "Steile Lehne; Füße fest aufstellen, leichte Hanteln wählen.",
-        "In angenehmer Bewegung nach oben drücken.",
-        "Deckenfreiheit prüfen; bei schlechter Erholung auslassen."
+        "Im Stand aus dem Rack starten. Stange vor den Schultern, Griff knapp außerhalb der Schulterbreite. Deckenfreiheit prüfen.",
+        "Gesäß und Bauch anspannen. Stange dicht am Gesicht vorbeidrücken und über der Fußmitte ausrichten. Knie ruhig lassen.",
+        "Kopf beim Absenken leicht zurücknehmen. Stange kontrolliert vor die Schultern zurückführen, ohne ins Hohlkreuz auszuweichen."
       ],
-      "dbIndex": 40,
+      "dbIndex": 41,
       "rule": {
         "min": 8,
-        "max": 10,
-        "increaseAt": 11,
+        "max": 12,
+        "increaseAt": 13,
         "reduceBelow": 6
       }
     }
@@ -627,7 +627,7 @@ window.GYM_PLAN = {
           ]
         },
         {
-          "exercise": "seated-db-shoulder-press",
+          "exercise": "standing-barbell-press",
           "sets": 1,
           "reps": [
             8,

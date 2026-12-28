@@ -76,3 +76,7 @@ summary{cursor:pointer;color:var(--gold-light);padding:6px 0;font-weight:600}
  .field input,select{min-height:44px}.gym-mode .extras{display:none}.gym-mode:has(.is-stop) .extras{display:flex}
 }
 @media(min-width:441px){.choice{display:none}}
+
+#gymSideWrap .sideWarning{display:block;color:var(--gold-light);font-size:13px;margin:6px 0 2px}
+.gym-mode #gymTargetPanel #gymSideWrap:not([hidden]){display:block}
+@media(max-width:440px){.gym-mode:has(#gymSideWrap:not([hidden])) .camera-stage{height:clamp(195px,24svh,212px)}}

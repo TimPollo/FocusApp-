@@ -8,6 +8,7 @@ const RECEIPT_PREFIX='fitplan-gym-receipt:';
 const SELECT_KEY='focus-gym-selection-v2';
 const $=id=>document.getElementById(id);
 let running=false,reviewSessions=[],analysisById=new Map(),assignments=new Map(),processed=new Set();
+let secondFor='';
 let selectedDate='',selectedCode='',selectedSlot='';
 const enc=data=>{const a=new TextEncoder().encode(JSON.stringify(data));let str='';for(const byte of a)str+=String.fromCharCode(byte);return btoa(str).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
 const dec=value=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(value.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
@@ -28,7 +29,7 @@ function slots(code){
 function slotLabel(s){return 'Satz '+s.set+' · '+s.name+(s.optional?' (optional)':'')}
 const options=(code,empty=false)=>(empty?'<option value="">Übung und Satz wählen</option>':'')+slots(code).map(s=>'<option value="'+s.key+'">'+escapeHTML(slotLabel(s))+'</option>').join('');
 const dayOptions=()=>PLAN.days.map(d=>'<option value="'+d.code+'">'+escapeHTML(d.name+' · '+d.title)+'</option>').join('');
-function saveSelection(){if(!selectedDate||!selectedCode)return;localSet(SELECT_KEY,{date:selectedDate,code:selectedCode,slot:selectedSlot,side:$('gymSide')?.value||'both'})}
+function saveSelection(){if(!selectedDate||!selectedCode)return;localSet(SELECT_KEY,{date:selectedDate,code:selectedCode,slot:selectedSlot,secondFor,side:$('gymSide')?.value||'both'})}
 function updateSide(){
  $('slotDisplay').textContent=$('gymSlot').selectedOptions[0]?.textContent||'';
  const sel=slots(selectedCode).find(s=>s.key===selectedSlot),wrap=$('gymSideWrap');
@@ -55,7 +56,7 @@ function target(){
  if(selectedMode!=='video')return null;
  const s=slots(selectedCode).find(x=>x.key===selectedSlot);
  if(!s)return null;
- return {weight:$('gymWeight')?.value.trim()||'',date:selectedDate,code:selectedCode,exerciseId:s.exerciseId,idx:s.idx,set:s.set,side:s.unilateral?$('gymSide').value:'single',name:s.name};
+ return {second:secondFor===selectedSlot,weight:$('gymWeight')?.value.trim()||'',date:selectedDate,code:selectedCode,exerciseId:s.exerciseId,idx:s.idx,set:s.set,side:s.unilateral?($('gymSide').value==='RL'?'both':$('gymSide').value):'single',first:['RL','R'].includes($('gymSide').value)?'R':'L',name:s.name};
 }
 function onSaved(savedTarget){
  if(!savedTarget)return;
@@ -64,8 +65,10 @@ function onSaved(savedTarget){
  const list=slots(savedTarget.code),pos=list.findIndex(s=>s.key===savedTarget.idx+':'+savedTarget.set);
  if(pos<0)return;
  // If the user films L and R separately, keep the same set for the other side.
- if(savedTarget.side==='L'){ $('gymSide').value='R';saveSelection();return; }
- if(savedTarget.side==='R')$('gymSide').value='L';
+ if(['L','R'].includes(savedTarget.side)&&!savedTarget.second){
+  $('gymSide').value=savedTarget.side==='L'?'R':'L';secondFor=selectedSlot;saveSelection();return;
+ }
+ if(savedTarget.second)$('gymSide').value=savedTarget.side==='R'?'L':'R';secondFor='';
  if(list[pos+1]?.idx!==savedTarget.idx&&$('gymWeight'))$('gymWeight').value='';
  if(pos<list.length-1)selectedSlot=list[pos+1].key;
  renderRecordingPicker();
@@ -119,7 +122,8 @@ async function loadReview({preferLatest=false}={}){
   const found=slots(code).find(s=>s.key===selected);
   card.querySelector('.gym-side').value=old?.side||stored?.side||(found?.unilateral?'both':'single');
   card.querySelector('.gym-side-field').hidden=!found?.unilateral;
-  card.querySelector('.gym-reps').value=old?.reps||formatReps(result);
+  card.querySelector('.gym-reps').value=old?.reps||(found?.unilateral?'':formatReps(result));
+  if(found?.unilateral)card.querySelector('.gym-reps').placeholder='Selbst zählen · L / R';
   // A result is valid only for its originally assigned exercise and selected side.
   if(result&&result.code===code&&result.slot===selected&&result.side===card.querySelector('.gym-side').value)showResult(card,result);
   const change=()=>{
@@ -151,7 +155,7 @@ function showResult(card,result){
  const assess=card.querySelector('.gym-assess');
  assess.replaceChildren();
  const head=document.createElement('b');
- head.textContent=result.confidence==='hoch'?'Schätzung · gute Erkennung':result.confidence==='prüfen'?'Schätzung · prüfen':'Nicht eindeutig erkannt';
+ head.textContent=result.side!=='single'?'Links und rechts selbst zählen':result.confidence==='hoch'?'Schätzung · gute Erkennung':result.confidence==='prüfen'?'Schätzung · prüfen':'Nicht eindeutig erkannt';
  assess.append(head);
  if(result.ranges?.length){const span=document.createElement('p');span.textContent='Erkannte Bewegungsphasen: '+result.ranges.map(r=>r[0]+'–'+r[1]+' s').join(' / ');assess.append(span)}
  for(const note of result.notes||[]){const node=document.createElement('p');node.textContent=note;assess.append(node)}
@@ -176,7 +180,7 @@ async function runAnalysis(cards){
     const analysis=await GymAnalysis.analyze((await dbGet('sessions',session.id)).blob,slot.exerciseId,{side,start:from,end,onProgress:(p,again)=>{output.textContent=(again?'Kontrollzählung · ':'Analysiere lokal · ')+Math.round(p*100)+' %';}});
     const result={...analysis,slot:key,code,side};
     analysisById.set(session.id,result);
-    card.querySelector('.gym-reps').value=formatReps(result);
+    if(!slot.unilateral)card.querySelector('.gym-reps').value=formatReps(result);
     showResult(card,result);saveAssignment(card,code);
     const saved=await dbGet('sessions',session.id);
     if(saved?.blob){saved.gymAnalysis=result;await dbPut('sessions',saved)}
@@ -229,7 +233,7 @@ async function makeBatch(){
   const analysis=result?.slot===slot.key&&result.side===side?result:null;
   if(!card.querySelector('.gym-approved').checked&&!card.querySelector('.gym-confirm').hidden)
    throw Error(slotLabel(slot)+': bitte unsichere Schätzung prüfen und bestätigen.');
-  entries.push({i:card.dataset.id,w:reviewSessions.find(s=>s.id===card.dataset.id)?.gymTarget?.weight||'',e:slot.idx,s:slot.set,side,r:counts,q:analysis?.confidence||'manuell',src:analysis?.source||'manual',n:analysis?.notes||['Wiederholungen manuell bestätigt; keine automatische Technikbewertung.'],t:analysis?.cadence??null,rom:!!analysis?.shorter,m:analysis?.movement??null,corrected:!!analysis&&formatReps(analysis)!==counts.join(' / ')});
+  entries.push({first:reviewSessions.find(s=>s.id===card.dataset.id)?.gymTarget?.first,i:card.dataset.id,w:reviewSessions.find(s=>s.id===card.dataset.id)?.gymTarget?.weight||'',e:slot.idx,s:slot.set,side,r:counts,q:analysis?.confidence||'manuell',src:analysis?.source||'manual',n:analysis?.notes||['Wiederholungen manuell bestätigt; keine automatische Technikbewertung.'],t:analysis?.cadence??null,rom:!!analysis?.shorter,m:analysis?.movement??null,corrected:!!analysis&&formatReps(analysis)!==counts.join(' / ')});
  }
  const id=makeId(),batch={v:1,id,date,code,entries};
  localSet(PENDING_PREFIX+id,{ids:entries.map(x=>x.i),createdAt:Date.now()});
@@ -256,7 +260,7 @@ async function exportBundle(){
   if(!slot||!session?.blob)throw Error('Bitte alle Videos einem Satz zuordnen.');
   const side=slot.unilateral?c.querySelector('.gym-side').value:'single';
   for(const key of side==='both'?['L','R']:[side]){if(seen.has(slot.key+':'+key))throw Error('Doppelte Satzzuordnung.');seen.add(slot.key+':'+key)}
-  entries.push({i:session.id,e:slot.idx,s:slot.set,side,size:session.blob.size,mime:session.blob.type||session.mime||'video/mp4',start:Number(c.querySelector('.gym-start').value)||0,end:Number(c.querySelector('.gym-end').value)||null});blobs.push(session.blob);
+  entries.push({first:session.gymTarget?.first,i:session.id,e:slot.idx,s:slot.set,side,size:session.blob.size,mime:session.blob.type||session.mime||'video/mp4',start:Number(c.querySelector('.gym-start').value)||0,end:Number(c.querySelector('.gym-end').value)||null});blobs.push(session.blob);
   session.gymPending=id;await dbPut('sessions',session);
  }
  const manifest=new TextEncoder().encode(JSON.stringify({v:1,id,date,code,entries}));
@@ -385,6 +389,7 @@ async function finishTraining(resume=null){
     const result={...a,slot:t.idx+':'+t.set,side:t.side,code};
     s.gymAnalysis=result;s.gymAuto=id;analysisById.set(s.id,result);
     await dbPut('sessions',{...current,gymAnalysis:result,gymAuto:id});
+    if(ex.unilateral)throw Error('Links und rechts selbst zählen. Film kopieren und in Proteinplan eintragen.');
     if(a.source!=='pose'||a.confidence!=='hoch'||!parseReps(formatReps(a),t.side,ex.unilateral))throw Error('Erkennung prüfen.');
     const quality=a.shorter||a.movement>18||a.cadence<1.2?'Ausführung prüfen':'Gleichmäßiger Bewegungsverlauf';
     entries.push({i:s.id,e:t.idx,s:t.set,side:t.side,r:a.counts,q:a.confidence,src:a.source,
@@ -439,8 +444,8 @@ async function copyFilm(){
     seen.add(slot.key+k);
    }
    filmSources.push(s.id);
-   clips.push({title:slot.name,set:'Satz '+slot.set+({L:' · Links',R:' · Rechts',both:' · Beide Seiten'}[side]||''),size:s.blob.size});
-   batch.entries.push({i:s.id,e:slot.idx,s:slot.set,side,w:s.gymTarget?.idx===slot.idx?s.gymTarget.weight||'':''});
+   clips.push({title:slot.name,set:'Satz '+slot.set+({L:' · Links',R:' · Rechts',both:s.gymTarget?.first==='R'?' · Rechts zuerst':' · Links zuerst'}[side]||''),size:s.blob.size});
+   batch.entries.push({first:s.gymTarget?.first||(side==='R'?'R':'L'),i:s.id,e:slot.idx,s:slot.set,side,w:s.gymTarget?.idx===slot.idx?s.gymTarget.weight||'':''});
   }
   busy=true;
   $('libraryList').inert=true;
@@ -453,7 +458,7 @@ async function copyFilm(){
    try{
     a=await GymAnalysis.analyze((await dbGet('sessions',e.i)).blob,slot.exerciseId,{side:e.side,start:Number(card.querySelector('.gym-start').value)||0,end:Number(card.querySelector('.gym-end').value)||undefined,onProgress:(p,again)=>status.textContent=(again?'Kontrollzählung '+(index+1)+' / '+cards.length:msg)+' · '+Math.round(p*100)+' %'});
    }catch{a={notes:['Video nicht zuverlässig auswertbar. Wiederholungen eintragen.']}}
-   const count=parseReps(formatReps(a),e.side,slot.unilateral);
+   const count=slot.unilateral?null:parseReps(formatReps(a),e.side,false);
    Object.assign(e,{r:count||Array(e.side==='both'?2:1).fill(null),q:count?a.confidence:'unzureichend',src:a.source||'manual',n:[...(a.notes||[]),PLAN.exercises[slot.exerciseId]?.cues?.[1]].filter(Boolean),t:a.cadence,rom:!!a.shorter,m:a.movement});
   }
   status.textContent='Trainingsvideo wird geschnitten. FocusFrame geöffnet lassen …';
@@ -488,7 +493,7 @@ async function eraseHistory(){
   });
   reviewSessions=[];analysisById.clear();assignments.clear();
   localStorage.removeItem(RESUME);localStorage.removeItem(SELECT_KEY);
-  selectedSlot='';$('gymWeight').value='';$('gymSide').value='both';renderRecordingPicker();
+  secondFor='';selectedSlot='';$('gymWeight').value='';$('gymSide').value='both';renderRecordingPicker();
   $('gymReviewPanel').hidden=true;$('gymReviewList').replaceChildren();$('gymTransferStatus').replaceChildren();
   $('filmStatus').textContent='Aufnahmen gelöscht. Dein Trainingsplan bleibt erhalten.';
   await renderLibrary();await renderStats();await updateStorage();
@@ -502,12 +507,12 @@ function initialize(){
  const saved=localGet(SELECT_KEY,{});selectedDate=saved.date===dateNow()?saved.date:dateNow();
  selectedCode=saved.date===selectedDate&&PLAN.days.some(d=>d.code===saved.code)?saved.code:defaultDay(selectedDate);
  selectedSlot=saved.date===selectedDate?saved.slot:'';
- $('gymSide').value=saved.side||'both';
+ secondFor=saved.date===selectedDate?saved.secondFor||'':''; $('gymSide').value=saved.date===selectedDate?saved.side||'both':'both';
  renderRecordingPicker();
- $('gymDate').addEventListener('change',e=>{if($('gymWeight'))$('gymWeight').value='';selectedDate=e.target.value||dateNow();selectedCode=defaultDay(selectedDate);selectedSlot='';renderRecordingPicker()});
- $('gymDay').addEventListener('change',e=>{if($('gymWeight'))$('gymWeight').value='';selectedCode=e.target.value;selectedSlot='';renderRecordingPicker()});
- $('gymSlot').addEventListener('change',e=>{if($('gymWeight'))$('gymWeight').value='';selectedSlot=e.target.value;updateSide();saveSelection()});
- $('gymSide').addEventListener('change',saveSelection);
+ $('gymDate').addEventListener('change',e=>{if($('gymWeight'))$('gymWeight').value='';selectedDate=e.target.value||dateNow();selectedCode=defaultDay(selectedDate);secondFor='';selectedSlot='';renderRecordingPicker()});
+ $('gymDay').addEventListener('change',e=>{if($('gymWeight'))$('gymWeight').value='';selectedCode=e.target.value;secondFor='';selectedSlot='';renderRecordingPicker()});
+ $('gymSlot').addEventListener('change',e=>{if($('gymWeight'))$('gymWeight').value='';secondFor='';selectedSlot=e.target.value;updateSide();saveSelection()});
+ $('gymSide').addEventListener('change',()=>{secondFor='';saveSelection()});
  $('gymOpenReview').addEventListener('click',()=>finishTraining());
  const resume=localGet(RESUME);if(resume)setTimeout(()=>finishTraining(resume),500);
  $('gymLibraryReview').addEventListener('click',()=>openReview().catch(e=>showToast(e.message)));

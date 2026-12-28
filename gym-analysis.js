@@ -27,7 +27,7 @@ const MAIN={
  'cable-rope-hammer-curl':{signal:'elbow',range:40,stability:true},
  'cable-spider-curl':{signal:'elbow',range:40,stability:true},
  'seated-overhead-rope-extension':{signal:'elbow',range:35,stability:true},
- 'seated-db-shoulder-press':{signal:'elbow',range:35,stability:true},
+ 'standing-barbell-press':{signal:'elbow',range:35,stability:true},
  'incline-cable-fly':{signal:'chest',range:25,stability:false},
  'high-to-low-cable-fly':{signal:'chest',range:25,stability:true},
  'cuffed-lateral-raise':{signal:'shoulder',range:25,stability:true},

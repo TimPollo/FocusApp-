@@ -813,7 +813,7 @@ function connectUI(){
   lens.addEventListener('change',()=>{settings.cameraLens=lens.value;cameraFacing=lens.value==='front'?'user':'environment';preview.classList.toggle('front',cameraFacing==='user');saveSettings()});
   $('detectLenses').addEventListener('click',async()=>{if(active||busy)return;let stream;try{stream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});await listCameras();$('cameraLensStatus').textContent='Kameraliste aktualisiert. Wähle das gewünschte Objektiv.'}catch(e){showToast(e.message||'Keine Kamera verfügbar.')}finally{stream?.getTracks().forEach(t=>t.stop())}});
   listCameras().catch(()=>{});
-  window.FocusGym?.initialize();setMode('timelapse');updateUI();
+  window.FocusGym?.initialize();setMode('video');updateUI();
 }
 async function initialize() {
   connectUI();

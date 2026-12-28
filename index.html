@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" href="icon-192.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <style>html,body{background:#08090b;color:#f7f2e7;margin:0;font-family:system-ui,-apple-system,sans-serif}</style>
-  <link rel="stylesheet" href="styles.css?v=9">
+  <link rel="stylesheet" href="styles.css?v=11">
   <title>FocusFrame</title>
 </head>
 <body>
@@ -32,8 +32,8 @@
 
         <div class="studio">
           <div class="mode-switch" role="group" aria-label="Aufnahmemodus">
-            <button class="mode-btn selected" id="modeTimelapse" data-mode="timelapse" type="button" aria-pressed="true">Zeitraffer <span class="mode-sub">Lange Sessions</span></button>
-            <button class="mode-btn" id="modeVideo" data-mode="video" type="button" aria-pressed="false">Gym-Video <span class="mode-sub">Echtzeit</span></button>
+            <button class="mode-btn" id="modeTimelapse" data-mode="timelapse" type="button" aria-pressed="false">Zeitraffer <span class="mode-sub">Lange Sessions</span></button>
+            <button class="mode-btn selected" id="modeVideo" data-mode="video" type="button" aria-pressed="true">Gym-Video <span class="mode-sub">Echtzeit</span></button>
           </div>
 
           <div class="camera-stage" id="cameraStage">
@@ -62,7 +62,7 @@
               <h3>Gym · Satz zuordnen</h3>
               <details class="gym-day-setup"><summary id="gymDaySummary">Trainingstag wählen</summary><div class="field-grid"><label class="field"><span>TRAININGSDATUM</span><input id="gymDate" type="date"></label><label class="field"><span>TRAININGSTAG</span><select id="gymDay"></select></label></div><label class="field"><span>GEWICHT · OPTIONAL BEI EINTRAG IN FITPLAN</span><input id="gymWeight" maxlength="60" placeholder="z. B. 12,5 kg oder 4P"></label></details>
               <label class="field"><span>ÜBUNG / SATZ</span><select id="gymSlot" aria-label="Übung und Satz"></select><b class="choice" aria-hidden="true" id="slotDisplay"></b></label>
-              <label class="field" id="gymSideWrap" hidden><span>SEITE</span><select id="gymSide" aria-label="Seite"><option value="both">Beide Seiten nacheinander</option><option value="L">Nur links</option><option value="R">Nur rechts</option><option value="single">Ein Satz / beidbeinig</option></select></label>
+              <label class="field" id="gymSideWrap" hidden><strong class="sideWarning">Selbst mitzählen · links und rechts getrennt</strong><select id="gymSide" aria-label="Seite"><option value="both">Beide · links zuerst</option><option value="RL">Beide · rechts zuerst</option><option value="L">Nur links</option><option value="R">Nur rechts</option><option value="single" hidden>Ein Satz / beidbeinig</option></select></label>
               <p class="helper gym-setup-hint">Nächster Satz wird automatisch vorausgewählt. Überspringen durch andere Auswahl.</p>
             </div><span id="recordState" hidden></span><span id="startIcon" hidden></span>
             <button id="startStop" type="button" class="record-button"><span class="record-mark" aria-hidden="true"></span><span id="startLabel">Aufnahme starten</span><span class="record-button-tail" id="buttonTail">START</span></button>
@@ -143,9 +143,9 @@
     <video id="savedVideo" playsinline controls></video><img id="savedImage" alt="Bildübersicht" hidden>
     <p id="dialogInfo"></p><button id="shareVideo" class="record-button dialog-export" type="button">Video teilen / speichern</button>
   </dialog>
-  <script src="gym-plan.js?v=4" defer></script>
-  <script src="gym-analysis.js?v=10" defer></script>
-  <script src="gym-integration.js?v=10" defer></script>
-  <script src="app.js?v=9" defer></script>
+  <script src="gym-plan.js?v=11" defer></script>
+  <script src="gym-analysis.js?v=11" defer></script>
+  <script src="gym-integration.js?v=11" defer></script>
+  <script src="app.js?v=11" defer></script>
 </body>
 </html>
