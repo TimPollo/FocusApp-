@@ -619,14 +619,21 @@ async function toggleWake() {
   if(active.keepAwake) await acquireWakeLock();else await releaseWakeLock();
   updateUI();
 }
-async function switchTab(id) {
+let positionReady=false;
+function savePosition(){
+ if(!positionReady)return;
+ try{localStorage.setItem('focus-position',JSON.stringify({tab:document.querySelector('.nav-btn.active')?.dataset.tab,y:scrollY,at:Date.now(),review:window.FocusGym?.reviewPosition()}))}catch{}
+}
+window.addEventListener('pagehide',savePosition);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)savePosition()});
+async function switchTab(id,position) {
   if (active || busy) {showToast('Beende erst die Aufnahme, bevor du die Ansicht wechselst.');return;}
   stopIdle();document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===`view-${id}`));
   document.querySelectorAll('.nav-btn').forEach(b=>{b.classList.toggle('active',b.dataset.tab===id);b.setAttribute('aria-current',b.dataset.tab===id?'page':'false')});
   if(id==='library') await renderLibrary();
   if(id==='stats') await renderStats();
   if(id==='settings') await updateStorage();
-  window.scrollTo({top:0,behavior:'smooth'});
+  window.scrollTo({top:position??0,behavior:position==null?'smooth':'instant'});
 }
 function dateLabel(timestamp) {
   return new Date(timestamp).toLocaleDateString('de-DE',{day:'2-digit',month:'short',year:'numeric'});
@@ -819,6 +826,14 @@ async function initialize() {
   connectUI();
   try {await openDB();await autoClean();await renderLibrary();await renderStats();await updateStorage();}
   catch(error){showToast('Lokaler Speicher nicht verfügbar: '+error.message,7000);}
+  try{
+    const pos=JSON.parse(localStorage.getItem('focus-position'));
+    if(pos&&['camera','library'].includes(pos.tab)){
+      if(pos.tab==='library'&&Date.now()-pos.at<8*3600000)await window.FocusGym?.resumeReview(pos.review);
+      await switchTab(pos.tab,pos.y);
+    }
+  }catch{}
+  positionReady=true;
   if('serviceWorker' in navigator && location.protocol==='https:'){
     navigator.serviceWorker.register('./sw.js', {updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{});
   }

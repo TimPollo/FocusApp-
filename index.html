@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" href="icon-192.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <style>html,body{background:#08090b;color:#f7f2e7;margin:0;font-family:system-ui,-apple-system,sans-serif}</style>
-  <link rel="stylesheet" href="styles.css?v=11">
+  <link rel="stylesheet" href="styles.css?v=12">
   <title>FocusFrame</title>
 </head>
 <body>
@@ -60,7 +60,7 @@
           <div class="controls">
                         <div class="gym-panel" id="gymTargetPanel">
               <h3>Gym · Satz zuordnen</h3>
-              <details class="gym-day-setup"><summary id="gymDaySummary">Trainingstag wählen</summary><div class="field-grid"><label class="field"><span>TRAININGSDATUM</span><input id="gymDate" type="date"></label><label class="field"><span>TRAININGSTAG</span><select id="gymDay"></select></label></div><label class="field"><span>GEWICHT · OPTIONAL BEI EINTRAG IN FITPLAN</span><input id="gymWeight" maxlength="60" placeholder="z. B. 12,5 kg oder 4P"></label></details>
+              <details class="gym-day-setup"><summary id="gymDaySummary">Trainingstag wählen</summary><div class="field-grid"><label class="field"><span>TRAININGSDATUM</span><input id="gymDate" type="date"></label><label class="field"><span>TRAININGSTAG</span><select id="gymDay"></select></label></div><button id="gymYesterday" type="button" class="quiet-button">Training von gestern</button><label class="field"><span>GEWICHT · OPTIONAL BEI EINTRAG IN FITPLAN</span><input id="gymWeight" maxlength="60" placeholder="z. B. 12,5 kg oder 4P"></label></details>
               <label class="field"><span>ÜBUNG / SATZ</span><select id="gymSlot" aria-label="Übung und Satz"></select><b class="choice" aria-hidden="true" id="slotDisplay"></b></label>
               <label class="field" id="gymSideWrap" hidden><strong class="sideWarning">Selbst mitzählen · links und rechts getrennt</strong><select id="gymSide" aria-label="Seite"><option value="both">Beide · links zuerst</option><option value="RL">Beide · rechts zuerst</option><option value="L">Nur links</option><option value="R">Nur rechts</option><option value="single" hidden>Ein Satz / beidbeinig</option></select></label>
               <p class="helper gym-setup-hint">Nächster Satz wird automatisch vorausgewählt. Überspringen durch andere Auswahl.</p>
@@ -98,10 +98,12 @@
         <button id="gymLibraryReview" type="button" class="primary-button">Training wählen · Zuordnung prüfen ›</button>
         <div class="gym-panel" id="gymReviewPanel" hidden>
           <div class="section-heading"><h2>Training abschließen</h2><p>Videos werden auf deinem Gerät untersucht. Bewegungszählungen und Technikhinweise sind Schätzungen; unklare Reps bitte korrigieren.</p></div>
-          <div class="field-grid"><label class="field"><span>SESSION-DATUM</span><input id="gymReviewDate" type="date"></label><label class="field"><span>TRAININGSPLAN</span><select id="gymReviewDay"></select></label></div>
+          <div class="field-grid"><label class="field"><span>VIDEOS VOM</span><input id="gymReviewDate" type="date"></label><label class="field"><span>ZIELDATUM</span><input id="gymTargetDate" type="date"></label></div>
+          <div class="row gym-review-tools"><button id="gymPrevious" class="quiet-button" type="button">Dem Vortag zuordnen</button><label class="gym-review-check"><input id="gymNight" type="checkbox"> Folgetag bis 05 Uhr einschließen</label></div>
+          <div><label class="field"><span>ZIEL IN PROTEINPLAN</span><select id="gymReviewDay"></select></label></div>
           <div class="row gym-review-tools"><button id="gymReviewAssign" class="quiet-button" type="button">Nach Reihenfolge zuordnen</button><label class="file-button">Videos aus Dateien hinzufügen<input id="gymFiles" type="file" accept="video/*,.mp4,.mov,.webm" multiple></label></div>
           <p class="helper">Für freie Übungsauswahl bzw. übersprungene Sätze die Zuordnung prüfen. Ein schräger oder seitlicher Ganzkörperblick hilft beim Zählen.</p>
-          <div class="row gym-review-tools"><button id="gymBundle" type="button" class="primary-button">Alle Session-Videos herunterladen</button><button id="gymDeleteAll" type="button" class="quiet-button">Alle Session-Videos löschen</button></div><p class="helper">Eine .focusgym-Datei enthält alle zugeordneten Videos. In ProteinMilch importieren, dort werden die Wiederholungen automatisch analysiert.</p><div class="row"><strong id="gymReviewCount">0 Videos</strong></div><div id="gymReviewList"></div>
+          <div class="row gym-review-tools"><button id="gymBundle" type="button" class="primary-button">Alle Session-Videos herunterladen</button><button id="gymDeleteAll" type="button" class="quiet-button">Markierte Videos löschen</button></div><p class="helper">Eine .focusgym-Datei enthält alle zugeordneten Videos. In ProteinMilch importieren, dort werden die Wiederholungen automatisch analysiert.</p><div class="row"><strong id="gymReviewCount">0 Videos</strong></div><div id="gymReviewList"></div>
           <button type="button" id="gymAnalyzeAll" class="primary-button">Alle ausgewählten Videos analysieren</button>
           <div id="gymReviewStatus" role="status" class="helper"></div>
           <button type="button" id="gymTransfer" class="primary-button secondary-button">Ergebnisse gesammelt kopieren / übertragen</button>
@@ -143,9 +145,9 @@
     <video id="savedVideo" playsinline controls></video><img id="savedImage" alt="Bildübersicht" hidden>
     <p id="dialogInfo"></p><button id="shareVideo" class="record-button dialog-export" type="button">Video teilen / speichern</button>
   </dialog>
-  <script src="gym-plan.js?v=11" defer></script>
-  <script src="gym-analysis.js?v=11" defer></script>
-  <script src="gym-integration.js?v=11" defer></script>
-  <script src="app.js?v=11" defer></script>
+  <script src="gym-plan.js?v=12" defer></script>
+  <script src="gym-analysis.js?v=12" defer></script>
+  <script src="gym-integration.js?v=12" defer></script>
+  <script src="app.js?v=12" defer></script>
 </body>
 </html>

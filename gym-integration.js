@@ -28,8 +28,11 @@ function slots(code){
 }
 function slotLabel(s){return 'Satz '+s.set+' · '+s.name+(s.optional?' (optional)':'')}
 const options=(code,empty=false)=>(empty?'<option value="">Übung und Satz wählen</option>':'')+slots(code).map(s=>'<option value="'+s.key+'">'+escapeHTML(slotLabel(s))+'</option>').join('');
-const dayOptions=()=>PLAN.days.map(d=>'<option value="'+d.code+'">'+escapeHTML(d.name+' · '+d.title)+'</option>').join('');
-function saveSelection(){if(!selectedDate||!selectedCode)return;localSet(SELECT_KEY,{date:selectedDate,code:selectedCode,slot:selectedSlot,secondFor,side:$('gymSide')?.value||'both'})}
+const dayOptions=()=>PLAN.days.map(d=>'<option value="'+d.code+'">'+escapeHTML(d.code+' · '+d.name+' · '+d.title)+'</option>').join('');
+function shiftDay(day,offset){
+ const d=new Date(day+'T12:00:00');d.setDate(d.getDate()+offset);return dateKey(d);
+}
+function saveSelection(){if(!selectedDate||!selectedCode)return;localSet(SELECT_KEY,{savedAt:Date.now(),date:selectedDate,code:selectedCode,slot:selectedSlot,secondFor,side:$('gymSide')?.value||'both'})}
 function updateSide(){
  $('slotDisplay').textContent=$('gymSlot').selectedOptions[0]?.textContent||'';
  const sel=slots(selectedCode).find(s=>s.key===selectedSlot),wrap=$('gymSideWrap');
@@ -39,7 +42,7 @@ function updateSide(){
 }
 function renderRecordingPicker(){
  $('gymDate').value=selectedDate;$('gymDay').innerHTML=dayOptions();$('gymDay').value=selectedCode;
- const day=PLAN.days.find(d=>d.code===selectedCode);$('gymDaySummary').textContent=(day?.name||'Trainingstag')+' · '+selectedDate.slice(8)+'.'+selectedDate.slice(5,7)+'. · ändern';
+ const day=PLAN.days.find(d=>d.code===selectedCode);$('gymDaySummary').textContent=(day?day.code+' · '+day.title:'Trainingstag')+' · '+selectedDate.slice(8)+'.'+selectedDate.slice(5,7)+'. · ändern';
  $('gymSlot').innerHTML=options(selectedCode);
  if(!slots(selectedCode).some(x=>x.key===selectedSlot))selectedSlot=slots(selectedCode)[0]?.key||'';
  $('gymSlot').value=selectedSlot;updateSide();saveSelection();
@@ -95,21 +98,52 @@ function parseReps(value,side,unilateral){
  if((!unilateral||side!=='both')&&nums.length!==1)return null;
  return nums;
 }
-async function loadReview({preferLatest=false}={}){
+let reviewToken=0;
+function reviewPosition(){
+ if($('gymReviewPanel').hidden)return null;
+ const cards=[...$('gymReviewList').querySelectorAll('.gym-review-row')].map(card=>({
+  id:card.dataset.id,slot:card.querySelector('.gym-assign').value,side:card.querySelector('.gym-side').value,
+  checked:card.querySelector('.gym-include').checked,reps:card.querySelector('.gym-reps').value,
+  start:card.querySelector('.gym-start').value,end:card.querySelector('.gym-end').value
+ }));
+ return {date:$('gymReviewDate').value,target:$('gymTargetDate').value,code:$('gymReviewDay').value,night:$('gymNight').checked,cards};
+}
+async function resumeReview(pos){
+ if(!pos||!validDate(pos.date)||!validDate(pos.target)||!PLAN.days.some(d=>d.code===pos.code))return;
+ $('gymReviewDate').value=pos.date;$('gymTargetDate').value=pos.target;
+ $('gymReviewDay').innerHTML=dayOptions();$('gymReviewDay').value=pos.code;$('gymNight').checked=pos.night;
+ for(const row of pos.cards)assignments.set(row.id,{...row,code:pos.code});
+ $('gymReviewPanel').hidden=false;
+ await loadReview();
+ for(const card of $('gymReviewList').querySelectorAll('.gym-review-row')){
+  const row=pos.cards.find(r=>r.id===card.dataset.id);
+  card.querySelector('.gym-include').checked=!!row?.checked;
+  if(row){card.querySelector('.gym-start').value=row.start;card.querySelector('.gym-end').value=row.end}
+ }
+}
+async function loadReview({preferLatest=false,onlyCode=false}={}){
+ const token=++reviewToken;
  const all=(await sessionIndex()).filter(s=>s.mode==='video'&&s.status==='complete'&&s.blob&&!s.gymExportedAt);
+ if(token!==reviewToken)return;
  if(preferLatest&&!all.some(s=>(s.gymTarget?.date||dateKey(new Date(s.startedAt)))===$('gymReviewDate').value)&&all.length){
   $('gymReviewDate').value=all.map(s=>s.gymTarget?.date||dateKey(new Date(s.startedAt))).sort().at(-1);
-  $('gymReviewDay').value=defaultDay($('gymReviewDate').value);
+  $('gymReviewDay').value=all.find(s=>s.gymTarget?.date===$('gymReviewDate').value)?.gymTarget.code||defaultDay($('gymReviewDate').value);
  }
  const date=$('gymReviewDate').value,code=$('gymReviewDay').value;
- reviewSessions=all.filter(s=>(s.gymTarget?.date||dateKey(new Date(s.startedAt)))===date).sort((a,b)=>a.startedAt-b.startedAt);
+ if(preferLatest||onlyCode||!$('gymTargetDate').value)$('gymTargetDate').value=date;
+ reviewSessions=all.filter(s=>{
+  if(onlyCode&&s.gymTarget?.code&&s.gymTarget.code!==code)return false;
+  const day=s.gymTarget?.date||dateKey(new Date(s.startedAt));
+  return day===date||(!onlyCode&&$('gymNight').checked&&day===shiftDay(date,1)&&new Date(s.startedAt).getHours()<5);
+ }).sort((a,b)=>a.startedAt-b.startedAt);
  const list=$('gymReviewList');list.replaceChildren();
  for(const session of reviewSessions){
   const card=document.createElement('div');card.className='gym-review-row';
-  const stored=session.gymTarget?.code===code?session.gymTarget:null;
+  const original=session.gymTarget;
+  const stored=original&&slots(code).some(x=>x.idx===original.idx&&x.set===original.set)?original:null;
   const previousAssignment=assignments.get(session.id);
   const old=previousAssignment?.code===code?previousAssignment:null;
-  const selected=old?.slot|| (stored?stored.idx+':'+stored.set:inferSlot(session.title,code));
+  const selected=old?.slot|| (stored?stored.idx+':'+stored.set:original?'':inferSlot(session.title,code));
   const result=analysisById.get(session.id)||session.gymAnalysis||null;
   card.dataset.id=session.id;
   card.innerHTML=`<label class="gym-review-check"><input type="checkbox" class="gym-include" checked> ${escapeHTML(session.title)} · ${formatTime(session.durationMs||0)}</label>
@@ -216,7 +250,7 @@ async function importFiles(files){
 }
 async function makeBatch(){
  if(running||finishing||cutting)return;
- const code=$('gymReviewDay').value,date=$('gymReviewDate').value;
+ const code=$('gymReviewDay').value,date=$('gymTargetDate').value;
  if(!validDate(date))throw new Error('Datum fehlt.');
  const cards=[...$('gymReviewList').querySelectorAll('.gym-review-row')].filter(c=>c.querySelector('.gym-include').checked);
  if(!cards.length)throw new Error('Keine Videos ausgewählt.');
@@ -233,7 +267,7 @@ async function makeBatch(){
   const analysis=result?.slot===slot.key&&result.side===side?result:null;
   if(!card.querySelector('.gym-approved').checked&&!card.querySelector('.gym-confirm').hidden)
    throw Error(slotLabel(slot)+': bitte unsichere Schätzung prüfen und bestätigen.');
-  entries.push({first:reviewSessions.find(s=>s.id===card.dataset.id)?.gymTarget?.first,i:card.dataset.id,w:reviewSessions.find(s=>s.id===card.dataset.id)?.gymTarget?.weight||'',e:slot.idx,s:slot.set,side,r:counts,q:analysis?.confidence||'manuell',src:analysis?.source||'manual',n:analysis?.notes||['Wiederholungen manuell bestätigt; keine automatische Technikbewertung.'],t:analysis?.cadence??null,rom:!!analysis?.shorter,m:analysis?.movement??null,corrected:!!analysis&&formatReps(analysis)!==counts.join(' / ')});
+  entries.push({first:reviewSessions.find(s=>s.id===card.dataset.id)?.gymTarget?.first,i:card.dataset.id,w:reviewSessions.find(s=>s.id===card.dataset.id&&s.gymTarget?.idx===slot.idx)?.gymTarget?.weight||'',e:slot.idx,s:slot.set,side,r:counts,q:analysis?.confidence||'manuell',src:analysis?.source||'manual',n:analysis?.notes||['Wiederholungen manuell bestätigt; keine automatische Technikbewertung.'],t:analysis?.cadence??null,rom:!!analysis?.shorter,m:analysis?.movement??null,corrected:!!analysis&&formatReps(analysis)!==counts.join(' / ')});
  }
  const id=makeId(),batch={v:1,id,date,code,entries};
  localSet(PENDING_PREFIX+id,{ids:entries.map(x=>x.i),createdAt:Date.now()});
@@ -251,7 +285,8 @@ async function makeBatch(){
 }
 async function exportBundle(){
  if(running)throw Error('Bitte warte bis die Analyse fertig ist.');
- autoAssign();const code=$('gymReviewDay').value,date=$('gymReviewDate').value,id=makeId();
+ const code=$('gymReviewDay').value,date=$('gymTargetDate').value,id=makeId();
+ if(!validDate(date))throw Error('Zieldatum wählen.');
  const cards=[...$('gymReviewList').querySelectorAll('.gym-review-row')].filter(c=>c.querySelector('.gym-include').checked);
  if(!cards.length)throw Error('Keine Videos ausgewählt.');
  const entries=[],blobs=[],seen=new Set();
@@ -272,9 +307,10 @@ async function exportBundle(){
 }
 async function deleteSessionVideos(){
  if(running)throw Error('Bitte warte bis die Analyse fertig ist.');
- const sessions=reviewSessions.filter(s=>s.blob);
+ const marked=new Set([...$('gymReviewList').querySelectorAll('.gym-review-row')].filter(c=>c.querySelector('.gym-include').checked).map(c=>c.dataset.id));
+ const sessions=reviewSessions.filter(s=>s.blob&&marked.has(s.id));
  if(!sessions.length)return;
- if(!confirm(sessions.length+' Videos dieses Datums endgültig aus Focus löschen? Stelle sicher, dass du die Session-Datei gespeichert oder die Ergebnisse importiert hast.'))return;
+ if(!confirm(sessions.length+' markierte Videos endgültig aus Focus löschen? Stelle sicher, dass du die Session-Datei gespeichert oder die Ergebnisse importiert hast.'))return;
  for(const s of sessions)await fullyDeleteSession(s.id);
  await renderLibrary();await renderStats();await updateStorage();await loadReview();showToast(sessions.length+' Videos gelöscht.');
 }
@@ -371,7 +407,7 @@ async function finishTraining(resume=null){
   if(!clips.length){if(resume)localStorage.removeItem(RESUME);else await openReview();return}
   await switchTab('library');
   $('gymReviewPanel').hidden=false;$('gymReviewDate').value=date;$('gymReviewDay').innerHTML=dayOptions();$('gymReviewDay').value=code;
-  await loadReview();status.scrollIntoView({block:'center'});
+  await loadReview({onlyCode:true});status.scrollIntoView({block:'center'});
   if(clips.some(s=>s.status!=='complete'||!s.blob)||resume&&resume.ids.length!==clips.length)throw Error('Aufnahme unvollständig. Bitte Sessions prüfen.');
   if(clips.some(s=>s.gymPending))throw Error('Manueller Import offen. Bitte zuerst die Bestätigung in FitPlan prüfen.');
   const id=resume?.id||makeId(),ids=clips.map(c=>c.id);
@@ -427,9 +463,9 @@ async function copyFilm(){
    $('gymReviewDate').value=last.gymTarget?.date||dateKey(new Date(last.startedAt));
    $('gymReviewDay').innerHTML=dayOptions();
    $('gymReviewDay').value=last.gymTarget?.code||defaultDay($('gymReviewDate').value);
-   await loadReview();
+   await loadReview({onlyCode:true});
   }
-  const date=$('gymReviewDate').value,code=$('gymReviewDay').value;
+  const date=$('gymTargetDate').value,code=$('gymReviewDay').value;
   const cards=[...$('gymReviewList').querySelectorAll('.gym-review-row')].filter(c=>c.querySelector('.gym-include').checked);
   if(!cards.length||!validDate(date))throw Error('Training und Videos auswählen.');
   const batch={v:1,film:true,id:makeId(),date,code,entries:[]},seen=new Set(),clips=[];
@@ -463,7 +499,7 @@ async function copyFilm(){
   }
   status.textContent='Trainingsvideo wird geschnitten. FocusFrame geöffnet lassen …';
   await new Promise((resolve,reject)=>{
-   const timeout=setTimeout(()=>reject(Error('Schnitt ohne Rückmeldung. Aufnahmen bleiben erhalten.')),30*60*1000);
+   const timeout=setTimeout(()=>reject(Error('Schnitt ohne Rückmeldung. Aufnahmen bleiben erhalten.')),Math.max(30*60*1000,reviewSessions.reduce((total,s)=>total+(Number(s.durationMs)||0),0)*2));
    global.filmDone=error=>{clearTimeout(timeout);error?reject(Error(error)):resolve()};
    window.webkit.messageHandlers.focusFilm.postMessage({clips,text:JSON.stringify(batch)});
   });
@@ -504,11 +540,20 @@ function initialize(){
  $('copyFilm').onclick=copyFilm;
  $('clearHistory').onclick=()=>{if(!busy&&!running&&!finishing&&!cutting){$('clearConfirm').returnValue='';$('clearConfirm').showModal()}};
  $('clearConfirm').onclose=()=>{if($('clearConfirm').returnValue==='erase')eraseHistory()};
- const saved=localGet(SELECT_KEY,{});selectedDate=saved.date===dateNow()?saved.date:dateNow();
+ const saved=localGet(SELECT_KEY,{});selectedDate=validDate(saved.date)&&(saved.date===dateNow()||Date.now()-saved.savedAt<6*3600000)?saved.date:dateNow();
  selectedCode=saved.date===selectedDate&&PLAN.days.some(d=>d.code===saved.code)?saved.code:defaultDay(selectedDate);
  selectedSlot=saved.date===selectedDate?saved.slot:'';
  secondFor=saved.date===selectedDate?saved.secondFor||'':''; $('gymSide').value=saved.date===selectedDate?saved.side||'both':'both';
  renderRecordingPicker();
+ $('gymYesterday').onclick=()=>{$('gymDate').value=shiftDay(dateNow(),-1);$('gymDate').dispatchEvent(new Event('change'))};
+ $('gymPrevious').onclick=()=>{$('gymTargetDate').value=shiftDay($('gymReviewDate').value,-1);$('gymTargetDate').dispatchEvent(new Event('change'))};
+ $('gymNight').onchange=()=>loadReview().catch(e=>showToast(e.message));
+ $('gymTargetDate').onchange=()=>{
+  const day=$('gymTargetDate').value;
+  if(!validDate(day))return;
+  const plan=PLAN.days.find(d=>d.weekday===weekday(day));
+  if(plan&&plan.code!==$('gymReviewDay').value){$('gymReviewDay').value=plan.code;$('gymReviewDay').dispatchEvent(new Event('change'))}
+ };
  $('gymDate').addEventListener('change',e=>{if($('gymWeight'))$('gymWeight').value='';selectedDate=e.target.value||dateNow();selectedCode=defaultDay(selectedDate);secondFor='';selectedSlot='';renderRecordingPicker()});
  $('gymDay').addEventListener('change',e=>{if($('gymWeight'))$('gymWeight').value='';selectedCode=e.target.value;secondFor='';selectedSlot='';renderRecordingPicker()});
  $('gymSlot').addEventListener('change',e=>{if($('gymWeight'))$('gymWeight').value='';secondFor='';selectedSlot=e.target.value;updateSide();saveSelection()});
@@ -516,19 +561,19 @@ function initialize(){
  $('gymOpenReview').addEventListener('click',()=>finishTraining());
  const resume=localGet(RESUME);if(resume)setTimeout(()=>finishTraining(resume),500);
  $('gymLibraryReview').addEventListener('click',()=>openReview().catch(e=>showToast(e.message)));
- $('gymReviewDate').addEventListener('change',()=>{$('gymReviewDay').value=defaultDay($('gymReviewDate').value);loadReview().catch(e=>showToast(e.message))});
+ $('gymReviewDate').addEventListener('change',()=>{$('gymTargetDate').value=$('gymReviewDate').value;$('gymReviewDay').value=defaultDay($('gymReviewDate').value);loadReview().catch(e=>showToast(e.message))});
  $('gymReviewDay').addEventListener('change',()=>loadReview().catch(e=>showToast(e.message)));
  $('gymReviewAssign').onclick=autoAssign;
  $('gymFiles').addEventListener('change',e=>importFiles([...e.target.files]).catch(err=>showToast(err.message)).finally(()=>e.target.value=''));
  $('gymAnalyzeAll').onclick=()=>runAnalysis([...$('gymReviewList').querySelectorAll('.gym-review-row')].filter(c=>c.querySelector('.gym-include').checked));
- $('gymTransfer').onclick=async()=>{try{autoAssign();const cards=[...$('gymReviewList').querySelectorAll('.gym-review-row')].filter(c=>c.querySelector('.gym-include').checked&&!parseReps(c.querySelector('.gym-reps').value,c.querySelector('.gym-side').value,slots($('gymReviewDay').value).find(s=>s.key===c.querySelector('.gym-assign').value)?.unilateral));if(cards.length)await runAnalysis(cards);await makeBatch()}catch(e){showToast(e.message,6500)}};
+ $('gymTransfer').onclick=async()=>{try{const cards=[...$('gymReviewList').querySelectorAll('.gym-review-row')].filter(c=>c.querySelector('.gym-include').checked&&!parseReps(c.querySelector('.gym-reps').value,c.querySelector('.gym-side').value,slots($('gymReviewDay').value).find(s=>s.key===c.querySelector('.gym-assign').value)?.unilateral));if(cards.length)await runAnalysis(cards);await makeBatch()}catch(e){showToast(e.message,6500)}};
  $('gymBundle').onclick=()=>exportBundle().catch(e=>showToast(e.message,6500));
  $('gymDeleteAll').onclick=()=>deleteSessionVideos().catch(e=>showToast(e.message));
- $('gymNativeCapture').onchange=async e=>{try{await openReview();$('gymReviewDate').value=selectedDate;$('gymReviewDay').value=selectedCode;await importFiles([...e.target.files]);}catch(err){showToast(err.message)}finally{e.target.value=''}};
+ $('gymNativeCapture').onchange=async e=>{try{await openReview();$('gymTargetDate').value=selectedDate;$('gymReviewDate').value=selectedDate;$('gymReviewDay').value=selectedCode;await importFiles([...e.target.files]);}catch(err){showToast(err.message)}finally{e.target.value=''}};
  window.addEventListener('storage',e=>{if(e.key?.startsWith(RECEIPT_PREFIX))checkReceipts()});
  window.addEventListener('hashchange',checkReceipts);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkReceipts()});
  checkReceipts().catch(()=>{});
 }
-global.FocusGym={copyFilm,filmChunk,syncPlan,finishTraining,initialize,updateGymMode,target,onSaved,openReview,checkReceipts};
+global.FocusGym={reviewPosition,resumeReview,copyFilm,filmChunk,syncPlan,finishTraining,initialize,updateGymMode,target,onSaved,openReview,checkReceipts};
 })(window);

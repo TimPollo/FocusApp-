@@ -1,6 +1,6 @@
 /* Shared workout catalog, stable indices used by FitPlan. */
 window.GYM_PLAN = {
-  "version": "2026-12-28-v11",
+  "version": "2026-12-30-v12",
   "name": "Fitnesskeller – Brustfokus",
   "rules": [
     "Maximal 2 Arbeitssätze pro Übung; bei wenig Energie ist 1 Satz ausreichend.",
@@ -34,8 +34,8 @@ window.GYM_PLAN = {
       "dbIndex": 21,
       "rule": {
         "min": 10,
-        "max": 15,
-        "increaseAt": 16,
+        "max": 12,
+        "increaseAt": 12,
         "reduceBelow": 6
       }
     },
@@ -57,7 +57,7 @@ window.GYM_PLAN = {
     "chest-supported-cable-row": {
       "label": "Kabelrudern an Schrägbank, brustgestützt mit Ergo-Griff",
       "cues": [
-        "Lehne zunächst 45° zur Waagerechten. Brust am Polster, tiefe Rolle mittig davor.",
+        "Bank auf 45° stellen. Weißes Polster zwischen Brust und Lehne schieben. Tiefe Rolle mittig vor der Bank ausrichten.",
         "Griff zu den unteren Rippen ziehen und kurz stoppen. Die Brust bleibt auch beim Vorlassen am Polster.",
         "Rumpf ruhig halten und Schwung vermeiden."
       ],
@@ -75,13 +75,13 @@ window.GYM_PLAN = {
       "cues": [
         "Rolle unter Hüfthöhe. Manschette fest anlegen und den Ellbogen etwa 60–90° beugen.",
         "Ellbogen leicht vor dem Körper bis ungefähr Schulterhöhe führen. Schulter und Hüfte bleiben ruhig.",
-        "Mit freier Hand abstützen, Last reduzieren und vor starkem Schulterhochziehen stoppen."
+        "Mit freier Hand abstützen. Die Schulter beim Heben ruhig halten und kontrolliert absenken."
       ],
       "dbIndex": 24,
       "rule": {
-        "min": 12,
-        "max": 20,
-        "increaseAt": 21,
+        "min": 10,
+        "max": 12,
+        "increaseAt": 12,
         "reduceBelow": 6
       }
     },
@@ -94,9 +94,9 @@ window.GYM_PLAN = {
       ],
       "dbIndex": 25,
       "rule": {
-        "min": 12,
-        "max": 20,
-        "increaseAt": 21,
+        "min": 10,
+        "max": 12,
+        "increaseAt": 12,
         "reduceBelow": 6
       }
     },
@@ -104,9 +104,9 @@ window.GYM_PLAN = {
       "label": "Sitzender einarmiger Cable Stretch Curl (Einzelgriff)",
       "unilateral": true,
       "cues": [
-        "Rückenlehne zunächst 75° zur Waagerechten. Die tiefe Rolle liegt hinter dem arbeitenden Arm.",
-        "Oberarm leicht hinter dem Rumpf halten. Beim Beugen den Ellbogen nicht nach vorn schieben.",
-        "Langsam in angenehme Dehnung zurück; bei störender Lehne stehend ausführen."
+        "Bank auf 60° stellen. Weißes Polster auflegen und etwas nach außen schieben, bis der Oberarm an der Bank anliegt.",
+        "Griff außen fassen. Tiefe Rolle hinter dem Arm ausrichten und den Oberarm beim Beugen an der Bank lassen.",
+        "Kontrolliert bis zur angenehmen Dehnung ablassen."
       ],
       "dbIndex": 26,
       "rule": {
@@ -132,17 +132,17 @@ window.GYM_PLAN = {
       }
     },
     "seated-overhead-rope-extension": {
-      "label": "Sitzendes Überkopf-Trizepsstrecken am Kabelseil",
+      "label": "Überkopf-Trizepsstrecken im Sitzen · SZ-Stange am Kabel",
       "cues": [
-        "Lehne zunächst 80° zur Waagerechten. Rücken zum Turm, Seil hinter dem Kopf.",
-        "Rippen unten halten. Die Ellbogen bleiben beim Strecken möglichst am selben Punkt.",
-        "Falls die Bank rutscht, im stabilen Ausfallschritt arbeiten."
+        "Bank auf 30°, Bankpolster ganz oben einrasten. Weißes Polster als geraden Ausgleich auflegen. Kabelturm auf die dritte Höhe von unten stellen.",
+        "Mit dem Rücken zum Turm die SZ-Stange hinter dem Kopf führen. Beim Strecken Ellbogen ruhig und Rippen unten halten.",
+        "Deine Stütz-Notiz · 20-kg-Scheiben. Nur an dafür zugelassenen Halterungen verwenden. Keine losen Scheiben als Sicherung. Bei rutschender Bank abbrechen."
       ],
       "dbIndex": 28,
       "rule": {
         "min": 10,
-        "max": 15,
-        "increaseAt": 16,
+        "max": 12,
+        "increaseAt": 12,
         "reduceBelow": 6
       }
     },
@@ -157,9 +157,9 @@ window.GYM_PLAN = {
       ],
       "dbIndex": 29,
       "rule": {
-        "min": 12,
-        "max": 15,
-        "increaseAt": 16,
+        "min": 10,
+        "max": 12,
+        "increaseAt": 12,
         "reduceBelow": 6
       }
     },
@@ -189,8 +189,8 @@ window.GYM_PLAN = {
       "dbIndex": 31,
       "rule": {
         "min": 10,
-        "max": 15,
-        "increaseAt": 16,
+        "max": 12,
+        "increaseAt": 12,
         "reduceBelow": 6
       }
     },
@@ -204,8 +204,8 @@ window.GYM_PLAN = {
       "dbIndex": 32,
       "rule": {
         "min": 10,
-        "max": 15,
-        "increaseAt": 16,
+        "max": 12,
+        "increaseAt": 12,
         "reduceBelow": 6
       }
     },
@@ -219,8 +219,8 @@ window.GYM_PLAN = {
       "dbIndex": 33,
       "rule": {
         "min": 10,
-        "max": 15,
-        "increaseAt": 16,
+        "max": 12,
+        "increaseAt": 12,
         "reduceBelow": 6
       }
     },
@@ -249,8 +249,8 @@ window.GYM_PLAN = {
       "dbIndex": 35,
       "rule": {
         "min": 10,
-        "max": 15,
-        "increaseAt": 16,
+        "max": 12,
+        "increaseAt": 12,
         "reduceBelow": 6
       }
     },
@@ -294,8 +294,8 @@ window.GYM_PLAN = {
       "dbIndex": 38,
       "rule": {
         "min": 10,
-        "max": 15,
-        "increaseAt": 16,
+        "max": 12,
+        "increaseAt": 12,
         "reduceBelow": 6
       }
     },
@@ -341,7 +341,7 @@ window.GYM_PLAN = {
           "sets": 2,
           "reps": [
             8,
-            12
+            10
           ]
         },
         {
@@ -349,7 +349,7 @@ window.GYM_PLAN = {
           "sets": 2,
           "reps": [
             10,
-            15
+            12
           ]
         },
         {
@@ -357,7 +357,7 @@ window.GYM_PLAN = {
           "sets": 2,
           "reps": [
             8,
-            12
+            10
           ]
         },
         {
@@ -365,39 +365,39 @@ window.GYM_PLAN = {
           "sets": 2,
           "reps": [
             8,
-            12
+            10
           ]
         },
         {
           "exercise": "cuffed-lateral-raise",
           "sets": 2,
           "reps": [
-            12,
-            20
+            10,
+            12
           ]
         },
         {
           "exercise": "db-reverse-fly",
           "sets": 1,
           "reps": [
-            12,
-            20
+            10,
+            12
           ]
         },
         {
           "exercise": "seated-bayesian-curl",
           "sets": 2,
           "reps": [
-            10,
-            15
+            8,
+            12
           ]
         },
         {
           "exercise": "cable-rope-hammer-curl",
           "sets": 1,
           "reps": [
-            10,
-            15
+            8,
+            12
           ]
         },
         {
@@ -405,7 +405,7 @@ window.GYM_PLAN = {
           "sets": 2,
           "reps": [
             10,
-            15
+            12
           ]
         }
       ],
@@ -420,8 +420,8 @@ window.GYM_PLAN = {
           "exercise": "unilateral-prone-leg-curl",
           "sets": 2,
           "reps": [
-            12,
-            15
+            10,
+            12
           ]
         },
         {
@@ -429,7 +429,7 @@ window.GYM_PLAN = {
           "sets": 2,
           "reps": [
             8,
-            12
+            10
           ]
         },
         {
@@ -437,7 +437,7 @@ window.GYM_PLAN = {
           "sets": 2,
           "reps": [
             10,
-            15
+            12
           ]
         },
         {
@@ -445,7 +445,7 @@ window.GYM_PLAN = {
           "sets": 2,
           "reps": [
             10,
-            15
+            12
           ]
         },
         {
@@ -453,7 +453,7 @@ window.GYM_PLAN = {
           "sets": 1,
           "reps": [
             10,
-            15
+            12
           ]
         }
       ],
@@ -469,7 +469,7 @@ window.GYM_PLAN = {
           "sets": 2,
           "reps": [
             8,
-            12
+            10
           ]
         },
         {
@@ -477,31 +477,31 @@ window.GYM_PLAN = {
           "sets": 2,
           "reps": [
             10,
-            15
+            12
           ]
         },
         {
           "exercise": "db-reverse-fly",
           "sets": 2,
           "reps": [
-            12,
-            20
+            10,
+            12
           ]
         },
         {
           "exercise": "seated-bayesian-curl",
           "sets": 1,
           "reps": [
-            10,
-            15
+            8,
+            12
           ]
         },
         {
           "exercise": "cable-spider-curl",
           "sets": 2,
           "reps": [
-            10,
-            15
+            8,
+            12
           ]
         }
       ],
@@ -516,8 +516,8 @@ window.GYM_PLAN = {
           "exercise": "unilateral-prone-leg-curl",
           "sets": 2,
           "reps": [
-            12,
-            15
+            10,
+            12
           ]
         },
         {
@@ -525,7 +525,7 @@ window.GYM_PLAN = {
           "sets": 2,
           "reps": [
             8,
-            12
+            10
           ]
         },
         {
@@ -541,7 +541,7 @@ window.GYM_PLAN = {
           "sets": 2,
           "reps": [
             10,
-            15
+            12
           ]
         },
         {
@@ -549,7 +549,7 @@ window.GYM_PLAN = {
           "sets": 2,
           "reps": [
             10,
-            15
+            12
           ]
         },
         {
@@ -557,7 +557,7 @@ window.GYM_PLAN = {
           "sets": 2,
           "reps": [
             10,
-            15
+            12
           ]
         }
       ],
@@ -574,7 +574,7 @@ window.GYM_PLAN = {
           "sets": 2,
           "reps": [
             8,
-            12
+            10
           ]
         },
         {
@@ -582,7 +582,7 @@ window.GYM_PLAN = {
           "sets": 2,
           "reps": [
             8,
-            12
+            10
           ]
         },
         {
@@ -590,15 +590,15 @@ window.GYM_PLAN = {
           "sets": 1,
           "reps": [
             10,
-            15
+            12
           ]
         },
         {
           "exercise": "high-to-low-cable-fly",
           "sets": 1,
           "reps": [
-            12,
-            15
+            10,
+            12
           ],
           "optional": true
         },
@@ -607,7 +607,7 @@ window.GYM_PLAN = {
           "sets": 2,
           "reps": [
             8,
-            12
+            10
           ]
         },
         {
@@ -615,15 +615,15 @@ window.GYM_PLAN = {
           "sets": 1,
           "reps": [
             10,
-            15
+            12
           ]
         },
         {
           "exercise": "cuffed-lateral-raise",
           "sets": 2,
           "reps": [
-            12,
-            20
+            10,
+            12
           ]
         },
         {
